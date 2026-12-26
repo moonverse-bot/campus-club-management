@@ -2,12 +2,11 @@ package org.example.campusclubmanagement.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
-import org.example.campusclubmanagement.entity.Club;
 import org.example.campusclubmanagement.entity.ClubMember;
 import org.example.campusclubmanagement.exception.BusinessException;
-import org.example.campusclubmanagement.mapper.ClubMapper;
 import org.example.campusclubmanagement.mapper.ClubMemberMapper;
 import org.example.campusclubmanagement.service.ClubMemberService;
+import org.example.campusclubmanagement.service.MembershipRoleSyncService;
 import org.example.campusclubmanagement.service.PermissionChecker;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +22,8 @@ import java.util.List;
 public class ClubMemberServiceImpl implements ClubMemberService {
 
     private final ClubMemberMapper clubMemberMapper;
-    private final ClubMapper clubMapper;
     private final PermissionChecker permissionChecker;
+    private final MembershipRoleSyncService membershipRoleSyncService;
 
     @Override
     public List<ClubMember> listByClubId(Long clubId) {
@@ -90,11 +89,12 @@ public class ClubMemberServiceImpl implements ClubMemberService {
             clubMemberMapper.insert(member);
         }
 
-        // 更新社团成员数
-        updateClubMemberCount(member.getClubId());
+        membershipRoleSyncService.syncUserRoles(member.getUserId());
+        membershipRoleSyncService.syncClub(member.getClubId());
     }
 
     @Override
+    @Transactional
     public void update(ClubMember member) {
         if (member.getId() == null) {
             throw new BusinessException("成员ID不能为空");
@@ -113,6 +113,8 @@ public class ClubMemberServiceImpl implements ClubMemberService {
         member.setClubId(null);
         member.setUserId(null);
         clubMemberMapper.updateById(member);
+        membershipRoleSyncService.syncUserRoles(existing.getUserId());
+        membershipRoleSyncService.syncClub(existing.getClubId());
     }
 
     @Override
@@ -123,8 +125,12 @@ public class ClubMemberServiceImpl implements ClubMemberService {
             throw new BusinessException("成员不存在");
         }
         permissionChecker.checkClubManager(member.getClubId());
-        clubMemberMapper.deleteById(id);
-        updateClubMemberCount(member.getClubId());
+        ClubMember statusUpdate = new ClubMember();
+        statusUpdate.setId(id);
+        statusUpdate.setStatus(0);
+        clubMemberMapper.updateById(statusUpdate);
+        membershipRoleSyncService.syncUserRoles(member.getUserId());
+        membershipRoleSyncService.syncClub(member.getClubId());
     }
 
     @Override
@@ -139,16 +145,8 @@ public class ClubMemberServiceImpl implements ClubMemberService {
         }
         member.setStatus(0);
         clubMemberMapper.updateById(member);
-        updateClubMemberCount(clubId);
+        membershipRoleSyncService.syncUserRoles(userId);
+        membershipRoleSyncService.syncClub(clubId);
     }
 
-    private void updateClubMemberCount(Long clubId) {
-        Long count = clubMemberMapper.selectCount(new LambdaQueryWrapper<ClubMember>()
-                .eq(ClubMember::getClubId, clubId)
-                .eq(ClubMember::getStatus, 1));
-        Club club = new Club();
-        club.setId(clubId);
-        club.setMemberCount(count.intValue());
-        clubMapper.updateById(club);
-    }
 }

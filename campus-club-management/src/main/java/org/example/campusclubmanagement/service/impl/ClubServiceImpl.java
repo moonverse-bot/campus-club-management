@@ -1,16 +1,23 @@
 package org.example.campusclubmanagement.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.dto.ClubQueryDTO;
 import org.example.campusclubmanagement.entity.Club;
+import org.example.campusclubmanagement.entity.ClubMember;
 import org.example.campusclubmanagement.exception.BusinessException;
 import org.example.campusclubmanagement.mapper.ClubMapper;
+import org.example.campusclubmanagement.mapper.ClubMemberMapper;
 import org.example.campusclubmanagement.service.ClubService;
+import org.example.campusclubmanagement.service.MembershipRoleSyncService;
 import org.example.campusclubmanagement.service.PermissionChecker;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 社团服务实现
@@ -20,7 +27,9 @@ import org.springframework.stereotype.Service;
 public class ClubServiceImpl implements ClubService {
 
     private final ClubMapper clubMapper;
+    private final ClubMemberMapper clubMemberMapper;
     private final PermissionChecker permissionChecker;
+    private final MembershipRoleSyncService membershipRoleSyncService;
 
     @Override
     public PageResult<Club> pageList(ClubQueryDTO queryDTO) {
@@ -83,9 +92,24 @@ public class ClubServiceImpl implements ClubService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         permissionChecker.checkAdmin();
+        List<Long> activeUserIds = clubMemberMapper.selectList(new LambdaQueryWrapper<ClubMember>()
+                        .select(ClubMember::getUserId)
+                        .eq(ClubMember::getClubId, id)
+                        .eq(ClubMember::getStatus, 1))
+                .stream()
+                .map(ClubMember::getUserId)
+                .toList();
+        if (!activeUserIds.isEmpty()) {
+            clubMemberMapper.update(null, new LambdaUpdateWrapper<ClubMember>()
+                    .eq(ClubMember::getClubId, id)
+                    .eq(ClubMember::getStatus, 1)
+                    .set(ClubMember::getStatus, 0));
+        }
         clubMapper.deleteById(id);
+        membershipRoleSyncService.syncUsers(activeUserIds);
     }
 
     @Override

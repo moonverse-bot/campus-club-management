@@ -11,17 +11,15 @@ import org.example.campusclubmanagement.entity.Club;
 import org.example.campusclubmanagement.entity.ClubMember;
 import org.example.campusclubmanagement.entity.Department;
 import org.example.campusclubmanagement.entity.MinisterSuccession;
-import org.example.campusclubmanagement.entity.Role;
 import org.example.campusclubmanagement.entity.User;
-import org.example.campusclubmanagement.entity.UserRole;
 import org.example.campusclubmanagement.exception.BusinessException;
 import org.example.campusclubmanagement.mapper.ClubMapper;
 import org.example.campusclubmanagement.mapper.ClubMemberMapper;
 import org.example.campusclubmanagement.mapper.DepartmentMapper;
 import org.example.campusclubmanagement.mapper.MinisterSuccessionMapper;
-import org.example.campusclubmanagement.mapper.RoleMapper;
 import org.example.campusclubmanagement.mapper.UserMapper;
 import org.example.campusclubmanagement.mapper.UserRoleMapper;
+import org.example.campusclubmanagement.service.MembershipRoleSyncService;
 import org.example.campusclubmanagement.service.MinisterSuccessionService;
 import org.example.campusclubmanagement.util.UserContext;
 import org.springframework.beans.BeanUtils;
@@ -52,7 +50,7 @@ public class MinisterSuccessionServiceImpl implements MinisterSuccessionService 
     private final MinisterSuccessionMapper successionMapper;
     private final ClubMemberMapper clubMemberMapper;
     private final UserRoleMapper userRoleMapper;
-    private final RoleMapper roleMapper;
+    private final MembershipRoleSyncService membershipRoleSyncService;
     private final UserMapper userMapper;
     private final ClubMapper clubMapper;
     private final DepartmentMapper departmentMapper;
@@ -207,22 +205,9 @@ public class MinisterSuccessionServiceImpl implements MinisterSuccessionService 
         candidateMember.setDepartmentId(ministerMember.getDepartmentId());
         clubMemberMapper.updateById(candidateMember);
 
-        ensureRole(succession.getCandidateId(), "MINISTER");
-        ensureRole(succession.getMinisterId(), "MEMBER");
-        Long remainingMinisterPositions = clubMemberMapper.selectCount(new LambdaQueryWrapper<ClubMember>()
-                .eq(ClubMember::getUserId, succession.getMinisterId())
-                .eq(ClubMember::getPosition, "minister")
-                .eq(ClubMember::getStatus, 1));
-        if (remainingMinisterPositions == 0) {
-            removeRole(succession.getMinisterId(), "MINISTER");
-        }
-        Long remainingMemberPositions = clubMemberMapper.selectCount(new LambdaQueryWrapper<ClubMember>()
-                .eq(ClubMember::getUserId, succession.getCandidateId())
-                .eq(ClubMember::getPosition, "member")
-                .eq(ClubMember::getStatus, 1));
-        if (remainingMemberPositions == 0) {
-            removeRole(succession.getCandidateId(), "MEMBER");
-        }
+        membershipRoleSyncService.syncUsers(List.of(
+                succession.getCandidateId(), succession.getMinisterId()));
+        membershipRoleSyncService.syncClub(succession.getClubId());
     }
 
     private ClubMember checkMinisterMembership(Long clubId) {
@@ -262,35 +247,6 @@ public class MinisterSuccessionServiceImpl implements MinisterSuccessionService 
         if (roles == null || !roles.contains(roleCode)) {
             throw new BusinessException(403, message);
         }
-    }
-
-    private void ensureRole(Long userId, String roleCode) {
-        Role role = getRole(roleCode);
-        Long count = userRoleMapper.selectCount(new LambdaQueryWrapper<UserRole>()
-                .eq(UserRole::getUserId, userId)
-                .eq(UserRole::getRoleId, role.getId()));
-        if (count == 0) {
-            UserRole userRole = new UserRole();
-            userRole.setUserId(userId);
-            userRole.setRoleId(role.getId());
-            userRoleMapper.insert(userRole);
-        }
-    }
-
-    private void removeRole(Long userId, String roleCode) {
-        Role role = getRole(roleCode);
-        userRoleMapper.delete(new LambdaQueryWrapper<UserRole>()
-                .eq(UserRole::getUserId, userId)
-                .eq(UserRole::getRoleId, role.getId()));
-    }
-
-    private Role getRole(String roleCode) {
-        Role role = roleMapper.selectOne(new LambdaQueryWrapper<Role>()
-                .eq(Role::getRoleCode, roleCode));
-        if (role == null) {
-            throw new BusinessException("系统角色配置不完整");
-        }
-        return role;
     }
 
     private List<MinisterSuccessionVO> toVOList(List<MinisterSuccession> records) {

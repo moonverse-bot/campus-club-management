@@ -34,10 +34,15 @@ INSERT INTO `user` (`username`, `password`, `nickname`, `real_name`, `gender`, `
 INSERT INTO `user_role` (`user_id`, `role_id`) VALUES
 (1, 1),  -- admin -> SUPER_ADMIN
 (1, 2),  -- admin -> ADMIN
-(2, 3),  -- 张三 -> PRESIDENT
-(3, 4),  -- 李四 -> VICE_PRESIDENT
-(4, 5),  -- 王五 -> MINISTER
-(5, 6),  -- 赵六 -> MEMBER
+(2, 3),  -- 张三：计算机协会社长 -> PRESIDENT
+(2, 6),  -- 张三：篮球社、志愿者协会普通成员 -> MEMBER
+(3, 4),  -- 李四：计算机协会副社长 -> VICE_PRESIDENT
+(4, 3),  -- 王五：篮球社社长 -> PRESIDENT
+(4, 5),  -- 王五：计算机协会技术部部长 -> MINISTER
+(5, 3),  -- 赵六：文学社社长 -> PRESIDENT
+(5, 6),  -- 赵六：计算机协会普通成员 -> MEMBER
+(6, 3),  -- 孙七：志愿者协会社长 -> PRESIDENT
+(6, 6),  -- 孙七：多个社团普通成员 -> MEMBER
 (6, 7);  -- 孙七 -> STUDENT
 
 -- =============================================
