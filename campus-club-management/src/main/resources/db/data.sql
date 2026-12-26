@@ -130,3 +130,9 @@ INSERT INTO `activity_funding_application` (`activity_id`, `club_id`, `applicant
 INSERT INTO `minister_succession` (`club_id`, `department_id`, `minister_id`, `candidate_id`, `reason`, `status`, `reviewer_id`, `review_time`, `review_remark`) VALUES
 (1, 1, 4, 6, '本人学业繁忙，推荐孙七接任技术部部长，其技术能力突出', 0, NULL, NULL, NULL),
 (1, 1, 4, 5, '上届推荐：赵六接任技术部部长', 2, 1, '2026-10-10 15:00:00', '赵六为文学社社长，精力有限，不予通过');
+
+-- =============================================
+-- 初始化入社申请（赵六申请加入志愿者协会，仅一条待审批记录，不影响现有成员关系）
+-- =============================================
+INSERT INTO `club_join_application` (`club_id`, `user_id`, `reason`, `status`) VALUES
+(4, 5, '希望参与社区服务与支教活动，锻炼自己的组织协调能力。', 0);
