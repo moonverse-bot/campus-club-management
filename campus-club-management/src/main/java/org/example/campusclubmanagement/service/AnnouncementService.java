@@ -1,7 +1,9 @@
 package org.example.campusclubmanagement.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import org.example.campusclubmanagement.entity.Announcement;
+import org.example.campusclubmanagement.dto.AnnouncementCreateDTO;
+import org.example.campusclubmanagement.dto.AnnouncementUpdateDTO;
+import org.example.campusclubmanagement.dto.AnnouncementVO;
 
 import java.util.List;
 
@@ -10,17 +12,17 @@ import java.util.List;
  */
 public interface AnnouncementService {
 
-    List<Announcement> listTop();
+    List<AnnouncementVO> listTop();
 
-    List<Announcement> listByClubId(Long clubId);
+    List<AnnouncementVO> listByClubId(Long clubId);
 
-    IPage<Announcement> pageList(Long current, Long size, Long clubId);
+    IPage<AnnouncementVO> pageList(Long current, Long size, Long clubId);
 
-    Announcement getById(Long id);
+    AnnouncementVO getById(Long id);
 
-    void add(Announcement announcement);
+    void add(AnnouncementCreateDTO announcement);
 
-    void update(Announcement announcement);
+    void update(AnnouncementUpdateDTO announcement);
 
     void delete(Long id);
 }

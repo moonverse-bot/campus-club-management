@@ -10,7 +10,7 @@
         <el-form :model="publishForm" label-width="80px">
           <el-form-item label="发布范围">
             <el-select v-model="publishForm.clubId" style="width: 260px">
-              <el-option label="校园动态（全校可见）" value="" />
+              <el-option label="校园动态（全校可见）" :value="CAMPUS_CLUB_VALUE" />
               <el-option
                 v-for="club in selectableClubs"
                 :key="club.id"
@@ -75,12 +75,14 @@ import { getClubPage } from '@/api/club'
 import { useUserStore } from '@/store/user'
 
 const userStore = useUserStore()
+// 空字符串会被 Element Plus 当作未选择，校园动态使用非空固定值占位
+const CAMPUS_CLUB_VALUE = '__campus__'
 const list = ref([])
 const total = ref(0)
 const query = reactive({ current: 1, size: 10 })
 const clubOptions = ref([])
 const clubMap = ref({})
-const publishForm = reactive({ clubId: '', content: '' })
+const publishForm = reactive({ clubId: CAMPUS_CLUB_VALUE, content: '' })
 const loading = ref(false)
 const submitting = ref(false)
 
@@ -122,13 +124,13 @@ const submit = async () => {
   submitting.value = true
   try {
     await addDynamic({
-      clubId: publishForm.clubId === '' ? null : publishForm.clubId,
+      clubId: publishForm.clubId === CAMPUS_CLUB_VALUE ? null : publishForm.clubId,
       content: publishForm.content.trim(),
       images: ''
     })
     ElMessage.success('发布成功')
     publishForm.content = ''
-    publishForm.clubId = ''
+    publishForm.clubId = CAMPUS_CLUB_VALUE
     query.current = 1
     await loadData()
   } finally {

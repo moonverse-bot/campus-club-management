@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.Result;
-import org.example.campusclubmanagement.entity.Announcement;
+import org.example.campusclubmanagement.dto.AnnouncementCreateDTO;
+import org.example.campusclubmanagement.dto.AnnouncementUpdateDTO;
+import org.example.campusclubmanagement.dto.AnnouncementVO;
 import org.example.campusclubmanagement.service.AnnouncementService;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,7 +26,7 @@ public class AnnouncementController {
      * 获取置顶公告
      */
     @GetMapping("/top")
-    public Result<List<Announcement>> listTop() {
+    public Result<List<AnnouncementVO>> listTop() {
         return Result.success(announcementService.listTop());
     }
 
@@ -32,7 +34,7 @@ public class AnnouncementController {
      * 分页查询公告
      */
     @GetMapping
-    public Result<IPage<Announcement>> pageList(
+    public Result<IPage<AnnouncementVO>> pageList(
             @RequestParam(defaultValue = "1") Long current,
             @RequestParam(defaultValue = "10") Long size,
             @RequestParam(required = false) Long clubId) {
@@ -43,7 +45,7 @@ public class AnnouncementController {
      * 根据社团ID查询公告
      */
     @GetMapping("/club/{clubId}")
-    public Result<List<Announcement>> listByClubId(@PathVariable Long clubId) {
+    public Result<List<AnnouncementVO>> listByClubId(@PathVariable Long clubId) {
         return Result.success(announcementService.listByClubId(clubId));
     }
 
@@ -51,7 +53,7 @@ public class AnnouncementController {
      * 根据ID查询公告
      */
     @GetMapping("/{id:\\d+}")
-    public Result<Announcement> getById(@PathVariable Long id) {
+    public Result<AnnouncementVO> getById(@PathVariable Long id) {
         return Result.success(announcementService.getById(id));
     }
 
@@ -59,16 +61,16 @@ public class AnnouncementController {
      * 新增公告
      */
     @PostMapping
-    public Result<Void> add(@Valid @RequestBody Announcement announcement) {
+    public Result<Void> add(@Valid @RequestBody AnnouncementCreateDTO announcement) {
         announcementService.add(announcement);
         return Result.success();
     }
 
     /**
-     * 更新公告
+     * 更新公告（仅标题、内容、置顶）
      */
     @PutMapping
-    public Result<Void> update(@RequestBody Announcement announcement) {
+    public Result<Void> update(@Valid @RequestBody AnnouncementUpdateDTO announcement) {
         announcementService.update(announcement);
         return Result.success();
     }
