@@ -1,6 +1,5 @@
 package org.example.campusclubmanagement.service.impl;
 
-import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
@@ -53,20 +52,13 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException("账号已被禁用");
         }
 
-        // 验证密码：优先 BCrypt，兼容历史无盐 MD5 并在登录成功后自动升级
+        // 只允许 BCrypt 密码，历史 MD5 等旧格式不再兼容
         String rawPassword = loginDTO.getPassword();
         String storedPassword = user.getPassword();
-        boolean matched;
-        if (storedPassword != null && storedPassword.startsWith("$2")) {
-            matched = PASSWORD_ENCODER.matches(rawPassword, storedPassword);
-        } else {
-            matched = storedPassword != null && DigestUtil.md5Hex(rawPassword).equals(storedPassword);
-            if (matched) {
-                user.setPassword(PASSWORD_ENCODER.encode(rawPassword));
-                userMapper.updateById(user);
-            }
+        if (storedPassword == null || !storedPassword.startsWith("$2")) {
+            throw new BusinessException("密码格式不支持，请联系管理员重置密码");
         }
-        if (!matched) {
+        if (!PASSWORD_ENCODER.matches(rawPassword, storedPassword)) {
             throw new BusinessException("用户名或密码错误");
         }
 
@@ -76,8 +68,8 @@ public class AuthServiceImpl implements AuthService {
         user.setLastActiveTime(now);
         userMapper.updateById(user);
 
-        // 生成Token
-        String token = jwtUtil.generateToken(user.getId(), user.getUsername());
+        // 生成Token，携带当前 tokenVersion
+        String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getTokenVersion());
 
         LoginVO loginVO = new LoginVO();
         loginVO.setToken(token);
@@ -138,7 +130,8 @@ public class AuthServiceImpl implements AuthService {
         }
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
-                .set(User::getLastActiveTime, null));
+                .set(User::getLastActiveTime, null)
+                .setSql("token_version = token_version + 1"));
     }
 
     @Override

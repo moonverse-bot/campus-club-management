@@ -23,6 +23,7 @@ CREATE TABLE `user` (
     `major` VARCHAR(100) DEFAULT NULL COMMENT '专业',
     `grade` VARCHAR(20) DEFAULT NULL COMMENT '年级',
     `status` TINYINT DEFAULT 1 COMMENT '状态：0-禁用，1-正常',
+    `token_version` INT NOT NULL DEFAULT 0 COMMENT 'Token版本号，递增后旧Token失效',
     `last_login_time` DATETIME DEFAULT NULL COMMENT '最后登录时间',
     `last_active_time` DATETIME DEFAULT NULL COMMENT '最后在线活动时间',
     `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

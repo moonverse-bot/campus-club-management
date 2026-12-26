@@ -40,6 +40,9 @@ public class User extends BaseEntity {
 
     private Integer status;
 
+    /** Token版本号，递增后旧Token立即失效 */
+    private Integer tokenVersion;
+
     private LocalDateTime lastLoginTime;
 
     private LocalDateTime lastActiveTime;

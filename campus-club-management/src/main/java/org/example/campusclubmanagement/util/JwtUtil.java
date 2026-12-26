@@ -18,6 +18,9 @@ import java.util.Map;
 @Component
 public class JwtUtil {
 
+    /** Token 中版本号声明的键名 */
+    private static final String CLAIM_VERSION = "ver";
+
     @Value("${jwt.secret}")
     private String secret;
 
@@ -29,12 +32,13 @@ public class JwtUtil {
     }
 
     /**
-     * 生成Token
+     * 生成Token，附带用户当前的 tokenVersion
      */
-    public String generateToken(Long userId, String username) {
+    public String generateToken(Long userId, String username, Integer tokenVersion) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("username", username);
+        claims.put(CLAIM_VERSION, tokenVersion == null ? 0 : tokenVersion);
 
         return Jwts.builder()
                 .claims(claims)
@@ -46,7 +50,7 @@ public class JwtUtil {
     }
 
     /**
-     * 解析Token
+     * 解析Token，调用方应复用返回的 Claims 避免重复解析
      */
     public Claims parseToken(String token) {
         return Jwts.parser()
@@ -57,30 +61,16 @@ public class JwtUtil {
     }
 
     /**
-     * 验证Token
+     * 读取Token中的版本号，旧Token没有该声明时返回 null
      */
-    public boolean validateToken(String token) {
-        try {
-            parseToken(token);
-            return true;
-        } catch (Exception e) {
-            return false;
+    public Integer getVersion(Claims claims) {
+        if (claims == null) {
+            return null;
         }
-    }
-
-    /**
-     * 从Token中获取用户ID
-     */
-    public Long getUserIdFromToken(String token) {
-        Claims claims = parseToken(token);
-        return claims.get("userId", Long.class);
-    }
-
-    /**
-     * 从Token中获取用户名
-     */
-    public String getUsernameFromToken(String token) {
-        Claims claims = parseToken(token);
-        return claims.getSubject();
+        Object version = claims.get(CLAIM_VERSION);
+        if (version instanceof Number number) {
+            return number.intValue();
+        }
+        return null;
     }
 }

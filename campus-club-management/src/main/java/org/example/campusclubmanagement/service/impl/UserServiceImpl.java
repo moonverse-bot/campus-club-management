@@ -150,10 +150,14 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("用户状态无效");
         }
         checkManagePermission(id);
-        User user = new User();
-        user.setId(id);
-        user.setStatus(status);
-        userMapper.updateById(user);
+        LambdaUpdateWrapper<User> wrapper = new LambdaUpdateWrapper<User>()
+                .eq(User::getId, id)
+                .set(User::getStatus, status);
+        // 禁用账号时递增版本号，使其已签发的Token立即失效
+        if (Integer.valueOf(0).equals(status)) {
+            wrapper.setSql("token_version = token_version + 1");
+        }
+        userMapper.update(null, wrapper);
     }
 
     private UserVO toUserVO(User user) {
