@@ -7,7 +7,7 @@
 
     <div class="card-container">
       <el-tabs v-model="activeScope" @tab-change="handleScopeChange">
-        <el-tab-pane :label="isSuperAdmin ? '活动列表' : '本社团活动管理'" name="managed" />
+        <el-tab-pane v-if="showManagedTab" :label="isSuperAdmin ? '活动列表' : '本社团活动管理'" name="managed" />
         <el-tab-pane v-if="isSuperAdmin" label="活动申请审批" name="approval" />
         <el-tab-pane v-else label="其他活动" name="other" />
       </el-tabs>
@@ -34,7 +34,7 @@
           <el-button v-if="activeScope === 'managed' && !isSuperAdmin && manageOptions.length" type="primary" @click="handleAdd">
             <el-icon><Plus /></el-icon> 新增活动
           </el-button>
-          <el-button v-if="activeScope === 'managed' && !isSuperAdmin" @click="handleViewMyFunding">我的经费申请</el-button>
+          <el-button v-if="activeScope === 'managed' && !isSuperAdmin && hasApprovalRequiredClub" @click="handleViewMyFunding">我的经费申请</el-button>
         </div>
       </div>
 
@@ -293,7 +293,7 @@ import { createFundingApplication, getMyFundingApplications } from '@/api/fundin
 import { useUserStore } from '@/store/user'
 
 const userStore = useUserStore()
-const isSuperAdmin = computed(() => userStore.roles.includes('SUPER_ADMIN'))
+const isSuperAdmin = computed(() => userStore.isSuperAdmin)
 
 const loading = ref(false)
 const submitLoading = ref(false)
@@ -301,6 +301,10 @@ const tableData = ref([])
 const total = ref(0)
 const activeScope = ref('managed')
 const manageOptions = ref([])
+const showManagedTab = computed(() => isSuperAdmin.value || manageOptions.value.length > 0)
+const hasApprovalRequiredClub = computed(() =>
+  manageOptions.value.some(option => option.approvalRequired)
+)
 const dialogVisible = ref(false)
 const detailVisible = ref(false)
 const registrationVisible = ref(false)
@@ -559,9 +563,10 @@ const handleReview = async (row, status) => {
   }
 }
 
-onMounted(() => {
-  loadManageOptions()
-  loadData()
+onMounted(async () => {
+  await loadManageOptions()
+  activeScope.value = !isSuperAdmin.value && manageOptions.value.length === 0 ? 'other' : 'managed'
+  await loadData()
 })
 </script>
 

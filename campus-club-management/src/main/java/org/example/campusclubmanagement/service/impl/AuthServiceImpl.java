@@ -11,6 +11,7 @@ import org.example.campusclubmanagement.dto.UserVO;
 import org.example.campusclubmanagement.entity.User;
 import org.example.campusclubmanagement.entity.UserRole;
 import org.example.campusclubmanagement.exception.BusinessException;
+import org.example.campusclubmanagement.mapper.ClubMemberMapper;
 import org.example.campusclubmanagement.mapper.UserMapper;
 import org.example.campusclubmanagement.mapper.UserRoleMapper;
 import org.example.campusclubmanagement.service.AuthService;
@@ -36,6 +37,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final UserMapper userMapper;
     private final UserRoleMapper userRoleMapper;
+    private final ClubMemberMapper clubMemberMapper;
     private final JwtUtil jwtUtil;
 
     @Override
@@ -157,6 +159,7 @@ public class AuthServiceImpl implements AuthService {
         // 获取角色
         List<String> roles = userRoleMapper.findRoleCodesByUserId(userId);
         userVO.setRoles(roles != null ? roles : Collections.emptyList());
+        userVO.setClubs(clubMemberMapper.selectCurrentClubs(userId));
 
         return userVO;
     }

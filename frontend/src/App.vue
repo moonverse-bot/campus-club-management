@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, watch } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { heartbeat } from '@/api/auth'
 import { useUserStore } from '@/store/user'
 
@@ -31,6 +31,11 @@ const startHeartbeat = () => {
 }
 
 watch(() => userStore.token, startHeartbeat, { immediate: true })
+onMounted(() => {
+  if (userStore.token) {
+    userStore.fetchUserInfo().catch(() => {})
+  }
+})
 onBeforeUnmount(stopHeartbeat)
 </script>
 

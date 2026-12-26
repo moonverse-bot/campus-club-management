@@ -36,7 +36,7 @@
           <el-tab-pane label="部门设置" name="departments">
             <div class="tab-header">
               <span>社团部门架构</span>
-              <el-button type="primary" size="small" @click="handleAddDept">
+              <el-button v-if="canManageDepartments" type="primary" size="small" @click="handleAddDept">
                 <el-icon><Plus /></el-icon> 新增部门
               </el-button>
             </div>
@@ -46,8 +46,8 @@
               <el-table-column prop="sortOrder" label="排序" width="100" />
               <el-table-column label="操作" width="180">
                 <template #default="{ row }">
-                  <el-button size="small" type="primary" link @click="handleEditDept(row)">编辑</el-button>
-                  <el-button size="small" type="danger" link @click="handleDeleteDept(row)">删除</el-button>
+                  <el-button v-if="canManageDepartments" size="small" type="primary" link @click="handleEditDept(row)">编辑</el-button>
+                  <el-button v-if="canManageDepartments" size="small" type="danger" link @click="handleDeleteDept(row)">删除</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -58,7 +58,7 @@
           <el-tab-pane label="社团活动" name="activities">
             <div class="tab-header">
               <span>社团近期活动</span>
-              <el-button type="primary" size="small" @click="handleAddActivity">
+              <el-button v-if="canEditActivities" type="primary" size="small" @click="handleAddActivity">
                 <el-icon><Plus /></el-icon> 发布活动
               </el-button>
             </div>
@@ -77,8 +77,8 @@
               </el-table-column>
               <el-table-column label="操作" width="180">
                 <template #default="{ row }">
-                  <el-button size="small" type="primary" link @click="handleEditActivity(row)">编辑</el-button>
-                  <el-button size="small" type="danger" link @click="handleDeleteActivity(row)">删除</el-button>
+                  <el-button v-if="canEditActivities" size="small" type="primary" link @click="handleEditActivity(row)">编辑</el-button>
+                  <el-button v-if="canManageActivities" size="small" type="danger" link @click="handleDeleteActivity(row)">删除</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -90,16 +90,26 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getClubById } from '@/api/club'
 import { getDepartmentsByClubId, addDepartment, updateDepartment, deleteDepartment } from '@/api/department'
 import { getActivityPage, addActivity, updateActivity, deleteActivity } from '@/api/activity'
+import { useUserStore } from '@/store/user'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const clubId = route.params.id
+
+const canManageDepartments = computed(() =>
+  userStore.isAdmin || userStore.hasClubPosition(clubId, ['president', 'vice_president'])
+)
+const canManageActivities = computed(() =>
+  userStore.isAdmin || userStore.hasClubPosition(clubId, ['president', 'vice_president', 'minister'])
+)
+const canEditActivities = computed(() => !userStore.isSuperAdmin && canManageActivities.value)
 
 const loading = ref(false)
 const club = ref(null)

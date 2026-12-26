@@ -89,18 +89,17 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useUserStore } from '@/store/user'
-import { getTopAnnouncements, getAnnouncementPage } from '@/api/announcement'
+import { getTopAnnouncements } from '@/api/announcement'
 import { getActivityPage } from '@/api/activity'
-import { getClubPage } from '@/api/club'
-import { getUserPage } from '@/api/user'
+import { getDashboardStats } from '@/api/dashboard'
 
 const userStore = useUserStore()
 
 const statsList = ref([
   { title: '社团总数', value: 0, icon: 'OfficeBuilding', color: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
-  { title: '用户总数', value: 0, icon: 'User', color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' },
   { title: '活动总数', value: 0, icon: 'Calendar', color: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)' },
-  { title: '公告总数', value: 0, icon: 'Bell', color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' }
+  { title: '公告总数', value: 0, icon: 'Bell', color: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)' },
+  { title: userStore.isAdmin ? '用户总数' : '我的报名', value: 0, icon: 'User', color: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)' }
 ])
 
 const announcements = ref([])
@@ -122,18 +121,17 @@ const getActivityStatusText = (status) => {
 }
 
 const loadData = async () => {
-  // 统计卡片：每个接口独立容错，单个无权限（如学生无用户管理权限）不影响其他卡片
-  const results = await Promise.allSettled([
-    getClubPage({ current: 1, size: 1 }),
-    getUserPage({ current: 1, size: 1 }),
-    getActivityPage({ current: 1, size: 1 }),
-    getAnnouncementPage({ current: 1, size: 1 })
-  ])
-  const totalOf = (r) => r.status === 'fulfilled' ? (r.value.data?.total || 0) : 0
-  statsList.value[0].value = totalOf(results[0])
-  statsList.value[1].value = totalOf(results[1])
-  statsList.value[2].value = totalOf(results[2])
-  statsList.value[3].value = totalOf(results[3])
+  try {
+    const res = await getDashboardStats()
+    const stats = res.data || {}
+    statsList.value[0].value = stats.clubCount ?? 0
+    statsList.value[1].value = stats.activityCount ?? 0
+    statsList.value[2].value = stats.announcementCount ?? 0
+    statsList.value[3].title = stats.canViewUsers ? '用户总数' : '我的报名'
+    statsList.value[3].value = stats.canViewUsers
+      ? (stats.userCount ?? 0)
+      : (stats.myRegistrationCount ?? 0)
+  } catch (e) { /* 加载失败时保留默认值 */ }
 
   try {
     const annRes = await getTopAnnouncements()

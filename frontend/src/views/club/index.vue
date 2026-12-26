@@ -33,7 +33,7 @@
             <el-button @click="handleReset">重置</el-button>
           </el-form-item>
         </el-form>
-        <el-button type="primary" @click="handleAdd">
+        <el-button v-if="userStore.isAdmin" type="primary" @click="handleAdd">
           <el-icon><Plus /></el-icon> 新增社团
         </el-button>
       </div>
@@ -68,8 +68,8 @@
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" link @click="handleViewDetail(row)">详情</el-button>
-            <el-button size="small" type="primary" link @click="handleEdit(row)">编辑</el-button>
-            <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
+            <el-button v-if="userStore.isAdmin" size="small" type="primary" link @click="handleEdit(row)">编辑</el-button>
+            <el-button v-if="userStore.isAdmin" size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -134,8 +134,10 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getClubPage, addClub, updateClub, deleteClub } from '@/api/club'
+import { useUserStore } from '@/store/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 const loading = ref(false)
 const submitLoading = ref(false)

@@ -41,4 +41,7 @@ public class UserVO implements Serializable {
     private Boolean online;
 
     private List<String> roles;
+
+    /** 仅在获取当前登录用户信息时填充 */
+    private List<CurrentClubVO> clubs;
 }

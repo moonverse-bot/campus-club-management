@@ -11,7 +11,20 @@ export const useUserStore = defineStore('user', {
     username: (state) => state.userInfo?.username || '',
     nickname: (state) => state.userInfo?.nickname || state.userInfo?.realName || '',
     avatar: (state) => state.userInfo?.avatar || '',
-    roles: (state) => state.userInfo?.roles || []
+    roles: (state) => state.userInfo?.roles || [],
+    clubs: (state) => state.userInfo?.clubs || [],
+    isAdmin: (state) => {
+      const roles = state.userInfo?.roles || []
+      return roles.includes('SUPER_ADMIN') || roles.includes('ADMIN')
+    },
+    isSuperAdmin: (state) => (state.userInfo?.roles || []).includes('SUPER_ADMIN'),
+    hasClubPosition: (state) => (clubId, positions) => {
+      if (clubId === null || clubId === undefined) return false
+      const expectedPositions = Array.isArray(positions) ? positions : [positions]
+      return (state.userInfo?.clubs || []).some(club =>
+        String(club.clubId) === String(clubId) && expectedPositions.includes(club.position)
+      )
+    }
   },
   actions: {
     async login(loginForm) {
