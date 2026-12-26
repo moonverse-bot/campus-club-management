@@ -271,6 +271,19 @@
         </el-table-column>
       </el-table>
       <el-empty v-if="!myFundingLoading && myFundingList.length === 0" description="暂无经费申请" />
+      <div class="modal-pagination">
+        <el-pagination
+          v-model:current-page="myFundingQuery.current"
+          v-model:page-size="myFundingQuery.size"
+          :page-sizes="[5, 10, 20]"
+          :total="myFundingTotal"
+          layout="total, sizes, prev, pager, next"
+          small
+          background
+          @size-change="handleMyFundingSizeChange"
+          @current-change="loadMyFunding"
+        />
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -321,6 +334,8 @@ const fundingForm = reactive({ amount: null, reason: '' })
 const myFundingVisible = ref(false)
 const myFundingLoading = ref(false)
 const myFundingList = ref([])
+const myFundingTotal = ref(0)
+const myFundingQuery = reactive({ current: 1, size: 10 })
 
 const searchForm = reactive({ keyword: '', status: null, current: 1, size: 10 })
 const emptyForm = () => ({
@@ -513,15 +528,29 @@ const submitFunding = async () => {
 const getFundingStatusType = (status) => ({ 0: 'warning', 1: 'success', 2: 'danger' })[status] || 'info'
 const getFundingStatusText = (status) => ({ 0: '待审批', 1: '已通过', 2: '已拒绝' })[status] || '-'
 
-const handleViewMyFunding = async () => {
-  myFundingVisible.value = true
+const loadMyFunding = async () => {
   myFundingLoading.value = true
   try {
-    const res = await getMyFundingApplications()
-    myFundingList.value = res.data || []
+    const res = await getMyFundingApplications({
+      current: myFundingQuery.current,
+      size: myFundingQuery.size
+    })
+    myFundingList.value = res.data?.records || []
+    myFundingTotal.value = res.data?.total || 0
   } finally {
     myFundingLoading.value = false
   }
+}
+
+const handleMyFundingSizeChange = () => {
+  myFundingQuery.current = 1
+  loadMyFunding()
+}
+
+const handleViewMyFunding = () => {
+  myFundingQuery.current = 1
+  myFundingVisible.value = true
+  loadMyFunding()
 }
 
 const handleRegistrations = async (row) => {
@@ -579,6 +608,11 @@ onMounted(async () => {
 }
 .scope-tip { margin-bottom: 16px; }
 .pagination-wrapper {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+.modal-pagination {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;

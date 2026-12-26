@@ -37,11 +37,15 @@ public interface ActivityFundingApplicationMapper extends BaseMapper<ActivityFun
                     OR u.nickname LIKE CONCAT('%', #{keyword}, '%')
                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
             </if>
+            <if test="status != null">
+                AND f.status = #{status}
+            </if>
             ORDER BY f.create_time DESC, f.id DESC
             </script>
             """)
     Page<ActivityFundingApplicationVO> selectAdminPage(Page<ActivityFundingApplicationVO> page,
-                                                        @Param("keyword") String keyword);
+                                                        @Param("keyword") String keyword,
+                                                        @Param("status") Integer status);
 
     @Select("""
             <script>

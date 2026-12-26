@@ -37,7 +37,7 @@
         </el-form>
       </div>
 
-      <el-table :data="filteredData" stripe style="width: 100%" v-loading="loading">
+      <el-table :data="tableData" stripe style="width: 100%" v-loading="loading">
         <el-table-column prop="activityTitle" label="申请活动" min-width="160" show-overflow-tooltip />
         <el-table-column prop="clubName" label="申请社团" min-width="130" show-overflow-tooltip />
         <el-table-column label="申请人" min-width="120">
@@ -92,7 +92,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getFundingApplicationPage, deleteFundingApplication, reviewFundingApplication } from '@/api/funding'
 
@@ -102,12 +102,6 @@ const total = ref(0)
 const reviewingId = ref(null)
 const searchForm = reactive({ keyword: '', status: null, current: 1, size: 10 })
 let searchTimer
-
-const filteredData = computed(() =>
-  searchForm.status === null || searchForm.status === undefined
-    ? tableData.value
-    : tableData.value.filter(row => row.status === searchForm.status)
-)
 
 const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || '-'
 const formatAmount = (amount) => Number(amount || 0).toLocaleString('zh-CN', {

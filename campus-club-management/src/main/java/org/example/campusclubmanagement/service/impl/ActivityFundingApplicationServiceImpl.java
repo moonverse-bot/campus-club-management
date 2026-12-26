@@ -80,17 +80,23 @@ public class ActivityFundingApplicationServiceImpl implements ActivityFundingApp
             ActivityFundingApplicationQueryDTO queryDTO) {
         checkSuperAdmin();
         String keyword = queryDTO.getKeyword() == null ? null : queryDTO.getKeyword().trim();
+        Integer status = queryDTO.getStatus();
+        if (status != null && status != 0 && status != 1 && status != 2) {
+            throw new BusinessException("审批状态参数不合法");
+        }
         Page<ActivityFundingApplicationVO> page = fundingApplicationMapper.selectAdminPage(
-                new Page<>(queryDTO.getCurrent(), queryDTO.getSize()), keyword);
+                new Page<>(queryDTO.getCurrent(), queryDTO.getSize()), keyword, status);
         return new PageResult<>(page.getTotal(), page.getPages(), page.getCurrent(), page.getSize(), page.getRecords());
     }
 
     @Override
-    public List<ActivityFundingApplicationVO> listMine() {
+    public PageResult<ActivityFundingApplicationVO> listMine(Long current, Long size) {
         Long currentUserId = getCurrentUserId();
+        long pageCurrent = current == null || current < 1 ? 1L : current;
+        long pageSize = size == null || size < 1 ? 10L : Math.min(size, 100L);
         Page<ActivityFundingApplicationVO> page = fundingApplicationMapper.selectMinePage(
-                new Page<>(1, 100), currentUserId);
-        return page.getRecords();
+                new Page<>(pageCurrent, pageSize), currentUserId);
+        return new PageResult<>(page.getTotal(), page.getPages(), page.getCurrent(), page.getSize(), page.getRecords());
     }
 
     @Override

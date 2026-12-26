@@ -11,8 +11,6 @@ import org.example.campusclubmanagement.dto.ActivityReviewDTO;
 import org.example.campusclubmanagement.service.ActivityFundingApplicationService;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 /**
  * 活动经费申请控制器
  */
@@ -36,8 +34,10 @@ public class ActivityFundingApplicationController {
     }
 
     @GetMapping("/my")
-    public Result<List<ActivityFundingApplicationVO>> listMine() {
-        return Result.success(fundingApplicationService.listMine());
+    public Result<PageResult<ActivityFundingApplicationVO>> listMine(
+            @RequestParam(defaultValue = "1") Long current,
+            @RequestParam(defaultValue = "10") Long size) {
+        return Result.success(fundingApplicationService.listMine(current, size));
     }
 
     @PutMapping("/{id}/review")

@@ -18,11 +18,12 @@ export function getFundingApplicationPage(params) {
   })
 }
 
-// 部长查询自己提交的经费申请及审批结果
-export function getMyFundingApplications() {
+// 部长分页查询自己提交的经费申请及审批结果
+export function getMyFundingApplications(params) {
   return request({
     url: '/funding-applications/my',
-    method: 'get'
+    method: 'get',
+    params
   })
 }
 
