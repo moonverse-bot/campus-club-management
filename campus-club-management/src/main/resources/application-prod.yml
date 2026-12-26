@@ -1,0 +1,22 @@
+# =============================================
+# 生产环境配置
+# 启动方式：环境变量 SPRING_PROFILES_ACTIVE=prod
+# =============================================
+
+# 关闭 SQL 日志
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+# 关闭接口文档，避免暴露内部接口
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: info
+    org.example.campusclubmanagement: info
+    com.baomidou.mybatisplus: warn

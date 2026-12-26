@@ -3,6 +3,7 @@ package org.example.campusclubmanagement.util;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -10,6 +11,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -21,11 +23,48 @@ public class JwtUtil {
     /** Token 中版本号声明的键名 */
     private static final String CLAIM_VERSION = "ver";
 
+    /** 密钥最小字节数 */
+    private static final int MIN_SECRET_BYTES = 32;
+
+    /** 示例占位符，命中则拒绝启动 */
+    private static final List<String> PLACEHOLDER_SECRETS = List.of(
+            "请修改为随机字符串至少32位",
+            "请修改为随机字符串",
+            "changeme",
+            "change-me",
+            "your-secret",
+            "your_secret",
+            "secret",
+            "default-secret"
+    );
+
     @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration}")
     private Long expiration;
+
+    /**
+     * 启动时校验密钥，配置不安全时直接启动失败
+     */
+    @PostConstruct
+    public void validateSecret() {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT密钥未配置：请设置环境变量 JWT_SECRET（至少32位随机字符串）");
+        }
+        String trimmed = secret.trim();
+        if (PLACEHOLDER_SECRETS.stream().anyMatch(placeholder -> placeholder.equalsIgnoreCase(trimmed))) {
+            throw new IllegalStateException(
+                    "JWT密钥不能使用示例占位符：请设置环境变量 JWT_SECRET（至少32位随机字符串）");
+        }
+        int byteLength = trimmed.getBytes(StandardCharsets.UTF_8).length;
+        if (byteLength < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT密钥长度不足：当前 " + byteLength + " 字节，至少需要 " + MIN_SECRET_BYTES
+                            + " 字节，请设置环境变量 JWT_SECRET");
+        }
+    }
 
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));

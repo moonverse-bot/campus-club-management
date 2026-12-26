@@ -1,0 +1,15 @@
+# =============================================
+# 开发环境配置（默认激活）
+# 启动方式：spring.profiles.active=dev 或环境变量 SPRING_PROFILES_ACTIVE=dev
+# =============================================
+
+# 开发环境输出 SQL 日志，便于调试
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    root: info
+    org.example.campusclubmanagement: debug
+    com.baomidou.mybatisplus: info

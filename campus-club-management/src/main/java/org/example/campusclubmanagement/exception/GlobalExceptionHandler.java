@@ -11,6 +11,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理
@@ -93,6 +94,14 @@ public class GlobalExceptionHandler {
     public Result<?> handleDuplicateKey(DuplicateKeyException e) {
         log.warn("数据重复：{}", e.getMessage());
         return Result.error(400, "数据已存在，请勿重复提交");
+    }
+
+    /**
+     * 请求的接口不存在（例如生产环境已关闭的 Swagger 文档）
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Result<?> handleNoResourceFound(NoResourceFoundException e) {
+        return Result.error(404, "接口不存在");
     }
 
     @ExceptionHandler(Exception.class)
