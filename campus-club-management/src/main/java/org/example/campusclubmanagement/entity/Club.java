@@ -1,5 +1,6 @@
 package org.example.campusclubmanagement.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -32,4 +33,8 @@ public class Club extends BaseEntity {
     private Integer memberCount;
 
     private Integer status;
+
+    /** 社长姓名，仅在社团详情中填充 */
+    @TableField(exist = false)
+    private String presidentName;
 }

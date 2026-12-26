@@ -8,9 +8,11 @@ import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.dto.ClubQueryDTO;
 import org.example.campusclubmanagement.entity.Club;
 import org.example.campusclubmanagement.entity.ClubMember;
+import org.example.campusclubmanagement.entity.User;
 import org.example.campusclubmanagement.exception.BusinessException;
 import org.example.campusclubmanagement.mapper.ClubMapper;
 import org.example.campusclubmanagement.mapper.ClubMemberMapper;
+import org.example.campusclubmanagement.mapper.UserMapper;
 import org.example.campusclubmanagement.service.ClubService;
 import org.example.campusclubmanagement.service.MembershipRoleSyncService;
 import org.example.campusclubmanagement.service.PermissionChecker;
@@ -28,6 +30,7 @@ public class ClubServiceImpl implements ClubService {
 
     private final ClubMapper clubMapper;
     private final ClubMemberMapper clubMemberMapper;
+    private final UserMapper userMapper;
     private final PermissionChecker permissionChecker;
     private final MembershipRoleSyncService membershipRoleSyncService;
 
@@ -61,7 +64,24 @@ public class ClubServiceImpl implements ClubService {
         if (club == null) {
             throw new BusinessException("社团不存在");
         }
+        if (club.getPresidentId() != null) {
+            User president = userMapper.selectById(club.getPresidentId());
+            if (president != null) {
+                club.setPresidentName(displayName(president));
+            }
+        }
         return club;
+    }
+
+    /** 优先真实姓名，其次昵称，避免前端出现“用户#id” */
+    private String displayName(User user) {
+        if (user.getRealName() != null && !user.getRealName().isBlank()) {
+            return user.getRealName();
+        }
+        if (user.getNickname() != null && !user.getNickname().isBlank()) {
+            return user.getNickname();
+        }
+        return user.getUsername();
     }
 
     @Override

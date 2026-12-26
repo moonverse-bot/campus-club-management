@@ -32,6 +32,44 @@
       <!-- Tab标签页 -->
       <el-card shadow="hover" class="content-card">
         <el-tabs v-model="activeTab">
+          <!-- 成员 -->
+          <el-tab-pane label="社团成员" name="members">
+            <div class="tab-header">
+              <span>在职成员</span>
+              <el-button v-if="canManageMembers" type="primary" size="small" @click="handleAddMember">
+                <el-icon><Plus /></el-icon> 添加成员
+              </el-button>
+            </div>
+            <el-table :data="members" stripe style="width: 100%">
+              <el-table-column label="姓名" width="120">
+                <template #default="{ row }">{{ row.realName || row.nickname || row.username }}</template>
+              </el-table-column>
+              <el-table-column prop="username" label="学号" width="130" />
+              <el-table-column prop="college" label="学院" />
+              <el-table-column prop="major" label="专业" />
+              <el-table-column prop="grade" label="年级" width="100" />
+              <el-table-column label="部门" width="130">
+                <template #default="{ row }">{{ row.departmentName || '-' }}</template>
+              </el-table-column>
+              <el-table-column label="职位" width="110">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="getPositionTagType(row.position)">
+                    {{ getPositionText(row.position) }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="joinDate" label="加入时间" width="120" />
+              <el-table-column prop="remark" label="备注" show-overflow-tooltip />
+              <el-table-column v-if="canManageMembers" label="操作" width="140">
+                <template #default="{ row }">
+                  <el-button size="small" type="primary" link @click="handleEditMember(row)">编辑</el-button>
+                  <el-button size="small" type="danger" link @click="handleRemoveMember(row)">移除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <el-empty v-if="members.length === 0" description="暂无成员" />
+          </el-tab-pane>
+
           <!-- 部门 -->
           <el-tab-pane label="部门设置" name="departments">
             <div class="tab-header">
@@ -86,6 +124,47 @@
         </el-tabs>
       </el-card>
     </div>
+
+    <!-- 成员编辑弹窗 -->
+    <el-dialog v-model="memberDialogVisible" :title="memberForm.id ? '编辑成员' : '添加成员'" width="520px">
+      <el-form :model="memberForm" label-width="90px">
+        <template v-if="!memberForm.id">
+          <el-form-item label="学号">
+            <div class="lookup-row">
+              <el-input v-model="lookupUsername" placeholder="请输入完整学号" @input="handleLookupInput" @keyup.enter="handleLookup" />
+              <el-button :loading="lookupLoading" @click="handleLookup">查找</el-button>
+            </div>
+          </el-form-item>
+          <el-form-item v-if="lookupUser" label="匹配用户">
+            <div class="lookup-info">
+              {{ lookupUser.realName || lookupUser.username }}（{{ lookupUser.username }}）
+              <span>{{ lookupUser.college }} {{ lookupUser.major }} {{ lookupUser.grade }}</span>
+            </div>
+          </el-form-item>
+        </template>
+        <el-form-item label="部门">
+          <el-select v-model="memberForm.departmentId" placeholder="可不选" clearable style="width: 100%">
+            <el-option v-for="dept in departments" :key="dept.id" :label="dept.deptName" :value="dept.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="职位">
+          <el-select v-if="userStore.isAdmin" v-model="memberForm.position" style="width: 100%">
+            <el-option v-for="item in positionOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+          <span v-else class="readonly-text">{{ getPositionText(memberForm.position) }}</span>
+        </el-form-item>
+        <el-form-item label="加入时间">
+          <el-date-picker v-model="memberForm.joinDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="memberForm.remark" type="textarea" :rows="2" maxlength="255" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="memberDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="memberSubmitting" @click="handleSubmitMember">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -96,6 +175,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { getClubById } from '@/api/club'
 import { getDepartmentsByClubId, addDepartment, updateDepartment, deleteDepartment } from '@/api/department'
 import { getActivityPage, addActivity, updateActivity, deleteActivity } from '@/api/activity'
+import { getClubMembers, lookupMember, addMember, updateMember, removeMember } from '@/api/member'
 import { useUserStore } from '@/store/user'
 
 const route = useRoute()
@@ -110,14 +190,49 @@ const canManageActivities = computed(() =>
   userStore.isAdmin || userStore.hasClubPosition(clubId, ['president', 'vice_president', 'minister'])
 )
 const canEditActivities = computed(() => !userStore.isSuperAdmin && canManageActivities.value)
+const canManageMembers = computed(() =>
+  userStore.isAdmin || userStore.hasClubPosition(clubId, ['president', 'vice_president', 'minister'])
+)
+
+const positionOptions = [
+  { label: '社长', value: 'president' },
+  { label: '副社长', value: 'vice_president' },
+  { label: '部长', value: 'minister' },
+  { label: '副部长', value: 'vice_minister' },
+  { label: '普通成员', value: 'member' }
+]
+const positionTexts = positionOptions.reduce((acc, item) => ({ ...acc, [item.value]: item.label }), {})
+const positionTagTypes = {
+  president: 'danger',
+  vice_president: 'warning',
+  minister: 'success',
+  vice_minister: 'info',
+  member: 'info'
+}
+const getPositionText = (position) => positionTexts[position] || '-'
+const getPositionTagType = (position) => positionTagTypes[position] || 'info'
 
 const loading = ref(false)
 const club = ref(null)
 const departments = ref([])
 const activities = ref([])
-const activeTab = ref('departments')
+const members = ref([])
+const activeTab = ref('members')
 
 const presidentName = ref('暂未设置')
+
+const memberDialogVisible = ref(false)
+const memberSubmitting = ref(false)
+const lookupUsername = ref('')
+const lookupUser = ref(null)
+const lookupLoading = ref(false)
+const memberForm = ref(createEmptyMemberForm())
+
+function createEmptyMemberForm() {
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  return { id: null, departmentId: null, position: 'member', joinDate: today, remark: '' }
+}
 
 const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || '-'
 
@@ -126,24 +241,130 @@ const getClubStatusText = (status) => ({ 0: '注销', 1: '正常', 2: '待审核
 const getActivityStatusType = (status) => ({ 0: 'info', 1: 'success', 2: 'warning', 3: 'danger' })[status] || 'info'
 const getActivityStatusText = (status) => ({ 0: '已结束', 1: '进行中', 2: '未开始', 3: '已取消' })[status] || '-'
 
+const loadClubInfo = async () => {
+  const res = await getClubById(clubId)
+  club.value = res.data
+  presidentName.value = res.data?.presidentName || '暂未设置'
+}
+
+const loadMembers = async () => {
+  const res = await getClubMembers(clubId)
+  members.value = res.data || []
+}
+
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await getClubById(clubId)
-    club.value = res.data
-    if (club.value?.presidentId) {
-      presidentName.value = `用户#${club.value.presidentId}`
-    }
-    // 加载部门和活动
+    await loadClubInfo()
+    // 加载成员、部门和活动
     const [deptRes, actRes] = await Promise.all([
       getDepartmentsByClubId(clubId),
-      getActivityPage({ clubId, current: 1, size: 50 })
+      getActivityPage({ clubId, current: 1, size: 50 }),
+      loadMembers()
     ])
     departments.value = deptRes.data || []
     activities.value = actRes.data?.records || []
   } finally {
     loading.value = false
   }
+}
+
+// 成员操作
+const handleAddMember = () => {
+  memberForm.value = createEmptyMemberForm()
+  lookupUsername.value = ''
+  lookupUser.value = null
+  memberDialogVisible.value = true
+}
+
+const handleEditMember = (row) => {
+  memberForm.value = {
+    id: row.id,
+    departmentId: row.departmentId || null,
+    position: row.position || 'member',
+    joinDate: row.joinDate || null,
+    remark: row.remark || ''
+  }
+  lookupUsername.value = ''
+  lookupUser.value = null
+  memberDialogVisible.value = true
+}
+
+const handleLookupInput = () => {
+  // 学号变化后旧的查找结果失效，避免误提交其他用户
+  lookupUser.value = null
+}
+
+const handleLookup = async () => {
+  if (!lookupUsername.value.trim()) {
+    ElMessage.warning('请输入学号')
+    return
+  }
+  lookupLoading.value = true
+  try {
+    const res = await lookupMember(clubId, lookupUsername.value.trim())
+    lookupUser.value = res.data
+  } catch (e) {
+    lookupUser.value = null
+  } finally {
+    lookupLoading.value = false
+  }
+}
+
+const handleSubmitMember = async () => {
+  memberSubmitting.value = true
+  try {
+    if (memberForm.value.id) {
+      const payload = {
+        id: memberForm.value.id,
+        departmentId: memberForm.value.departmentId ?? null,
+        joinDate: memberForm.value.joinDate,
+        remark: memberForm.value.remark
+      }
+      // 仅系统管理员可调整职位
+      if (userStore.isAdmin) {
+        payload.position = memberForm.value.position
+      }
+      await updateMember(payload)
+      ElMessage.success('更新成功')
+    } else {
+      if (!lookupUser.value) {
+        ElMessage.warning('请先按学号查找成员')
+        return
+      }
+      if (lookupUser.value.username !== lookupUsername.value.trim()) {
+        ElMessage.warning('学号已变更，请重新查找')
+        lookupUser.value = null
+        return
+      }
+      await addMember({
+        clubId: Number(clubId),
+        userId: lookupUser.value.id,
+        departmentId: memberForm.value.departmentId ?? null,
+        position: userStore.isAdmin ? memberForm.value.position : 'member',
+        joinDate: memberForm.value.joinDate,
+        remark: memberForm.value.remark
+      })
+      ElMessage.success('添加成功')
+    }
+    memberDialogVisible.value = false
+    await Promise.all([loadMembers(), loadClubInfo()])
+  } catch (e) { /* 错误提示由请求拦截器处理 */ } finally {
+    memberSubmitting.value = false
+  }
+}
+
+const handleRemoveMember = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定将「${row.realName || row.nickname || row.username}」移出社团吗？`,
+      '提示',
+      { type: 'warning' }
+    )
+    await removeMember(row.id)
+    ElMessage.success('已移除')
+    await Promise.all([loadMembers(), loadClubInfo()])
+  } catch (e) { /* 取消 */ }
 }
 
 // 部门操作
@@ -261,5 +482,26 @@ onMounted(() => loadData())
     font-size: 15px;
     font-weight: 600;
   }
+}
+
+.lookup-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.lookup-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+
+  span {
+    color: #909399;
+    font-size: 12px;
+  }
+}
+
+.readonly-text {
+  color: #606266;
 }
 </style>
