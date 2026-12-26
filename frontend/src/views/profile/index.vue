@@ -31,7 +31,10 @@
           <template #header>
             <div class="card-header">
               <span>基本信息</span>
-              <el-button type="primary" link @click="handleEdit">编辑资料</el-button>
+              <div>
+                <el-button type="primary" link @click="handleChangePassword">修改密码</el-button>
+                <el-button type="primary" link @click="handleEdit">编辑资料</el-button>
+              </div>
             </div>
           </template>
           <el-descriptions :column="2" border>
@@ -89,21 +92,68 @@
         <el-button type="primary" :loading="submitLoading" @click="handleSubmit">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 修改密码弹窗 -->
+    <el-dialog v-model="pwdDialogVisible" title="修改密码" width="460px">
+      <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="100px">
+        <el-form-item label="原密码" prop="oldPassword">
+          <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入原密码" />
+        </el-form-item>
+        <el-form-item label="新密码" prop="newPassword">
+          <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="6-32位字符" maxlength="32" />
+        </el-form-item>
+        <el-form-item label="确认新密码" prop="confirmPassword">
+          <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" maxlength="32" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdLoading" @click="handleSubmitPassword">确定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { updateUser, getUserById } from '@/api/user'
+import { changePassword } from '@/api/auth'
 
+const router = useRouter()
 const userStore = useUserStore()
 
 const editDialogVisible = ref(false)
 const submitLoading = ref(false)
 const userInfo = reactive({})
 const editForm = reactive({})
+
+const pwdDialogVisible = ref(false)
+const pwdLoading = ref(false)
+const pwdFormRef = ref()
+const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
+const pwdRules = {
+  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, max: 32, message: '新密码长度需为6-32位', trigger: 'blur' }
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== pwdForm.newPassword) {
+          callback(new Error('两次输入的密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ]
+}
 
 const roleNameMap = {
   SUPER_ADMIN: '超级管理员', ADMIN: '管理员', PRESIDENT: '社长',
@@ -127,6 +177,31 @@ const handleSubmit = async () => {
     editDialogVisible.value = false
   } finally {
     submitLoading.value = false
+  }
+}
+
+const handleChangePassword = () => {
+  Object.assign(pwdForm, { oldPassword: '', newPassword: '', confirmPassword: '' })
+  pwdFormRef.value?.clearValidate()
+  pwdDialogVisible.value = true
+}
+
+const handleSubmitPassword = async () => {
+  if (!pwdFormRef.value) return
+  const valid = await pwdFormRef.value.validate().catch(() => false)
+  if (!valid) return
+  pwdLoading.value = true
+  try {
+    await changePassword({
+      oldPassword: pwdForm.oldPassword,
+      newPassword: pwdForm.newPassword
+    })
+    ElMessage.success('密码修改成功，请重新登录')
+    pwdDialogVisible.value = false
+    userStore.logout()
+    router.push('/login')
+  } finally {
+    pwdLoading.value = false
   }
 }
 

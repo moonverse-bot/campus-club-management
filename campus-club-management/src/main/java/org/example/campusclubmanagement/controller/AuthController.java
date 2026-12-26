@@ -3,6 +3,7 @@ package org.example.campusclubmanagement.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.ChangePasswordDTO;
 import org.example.campusclubmanagement.dto.LoginDTO;
 import org.example.campusclubmanagement.dto.LoginVO;
 import org.example.campusclubmanagement.dto.RegisterDTO;
@@ -50,6 +51,15 @@ public class AuthController {
     @PostMapping("/heartbeat")
     public Result<Void> heartbeat() {
         authService.heartbeat();
+        return Result.success();
+    }
+
+    /**
+     * 修改当前用户密码
+     */
+    @PutMapping("/password")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordDTO changePasswordDTO) {
+        authService.changePassword(changePasswordDTO);
         return Result.success();
     }
 

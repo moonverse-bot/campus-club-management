@@ -36,6 +36,8 @@ public class UserVO implements Serializable {
 
     private Integer status;
 
+    private LocalDateTime createTime;
+
     private LocalDateTime lastActiveTime;
 
     private Boolean online;

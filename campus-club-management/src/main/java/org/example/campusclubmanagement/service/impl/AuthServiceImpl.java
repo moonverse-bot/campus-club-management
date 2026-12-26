@@ -3,6 +3,7 @@ package org.example.campusclubmanagement.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import lombok.RequiredArgsConstructor;
+import org.example.campusclubmanagement.dto.ChangePasswordDTO;
 import org.example.campusclubmanagement.dto.LoginDTO;
 import org.example.campusclubmanagement.dto.LoginVO;
 import org.example.campusclubmanagement.dto.RegisterDTO;
@@ -131,6 +132,33 @@ public class AuthServiceImpl implements AuthService {
         userMapper.update(null, new LambdaUpdateWrapper<User>()
                 .eq(User::getId, userId)
                 .set(User::getLastActiveTime, null)
+                .setSql("token_version = token_version + 1"));
+    }
+
+    @Override
+    public void changePassword(ChangePasswordDTO changePasswordDTO) {
+        Long userId = UserContext.getUserId();
+        if (userId == null) {
+            throw new BusinessException(401, "未登录");
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        String storedPassword = user.getPassword();
+        if (storedPassword == null || !storedPassword.startsWith("$2")) {
+            throw new BusinessException("密码格式不支持，请联系管理员重置密码");
+        }
+        if (!PASSWORD_ENCODER.matches(changePasswordDTO.getOldPassword(), storedPassword)) {
+            throw new BusinessException("原密码不正确");
+        }
+        if (PASSWORD_ENCODER.matches(changePasswordDTO.getNewPassword(), storedPassword)) {
+            throw new BusinessException("新密码不能与原密码相同");
+        }
+        // 更新密码并递增版本号，使已签发的Token全部失效
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId)
+                .set(User::getPassword, PASSWORD_ENCODER.encode(changePasswordDTO.getNewPassword()))
                 .setSql("token_version = token_version + 1"));
     }
 
