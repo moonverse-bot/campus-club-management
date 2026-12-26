@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.DynamicCreateDTO;
+import org.example.campusclubmanagement.dto.DynamicUpdateDTO;
 import org.example.campusclubmanagement.entity.Dynamic;
 import org.example.campusclubmanagement.service.DynamicService;
 import org.springframework.web.bind.annotation.*;
@@ -41,16 +43,16 @@ public class DynamicController {
      * 新增动态
      */
     @PostMapping
-    public Result<Void> add(@Valid @RequestBody Dynamic dynamic) {
+    public Result<Void> add(@Valid @RequestBody DynamicCreateDTO dynamic) {
         dynamicService.add(dynamic);
         return Result.success();
     }
 
     /**
-     * 更新动态
+     * 更新动态（仅内容与图片）
      */
     @PutMapping
-    public Result<Void> update(@RequestBody Dynamic dynamic) {
+    public Result<Void> update(@Valid @RequestBody DynamicUpdateDTO dynamic) {
         dynamicService.update(dynamic);
         return Result.success();
     }

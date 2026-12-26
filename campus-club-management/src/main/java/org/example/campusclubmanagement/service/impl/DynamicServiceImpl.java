@@ -1,9 +1,12 @@
 package org.example.campusclubmanagement.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
+import org.example.campusclubmanagement.dto.DynamicCreateDTO;
+import org.example.campusclubmanagement.dto.DynamicUpdateDTO;
 import org.example.campusclubmanagement.entity.Dynamic;
 import org.example.campusclubmanagement.exception.BusinessException;
 import org.example.campusclubmanagement.mapper.DynamicMapper;
@@ -41,38 +44,38 @@ public class DynamicServiceImpl implements DynamicService {
     }
 
     @Override
-    public void add(Dynamic dynamic) {
+    public void add(DynamicCreateDTO dto) {
         Long currentUserId = permissionChecker.currentUserId();
-        dynamic.setUserId(currentUserId);
         // 指定社团时，仅该社团成员或系统管理员可发布
-        if (dynamic.getClubId() != null
-                && permissionChecker.positionInClub(dynamic.getClubId()) == null
+        if (dto.getClubId() != null
+                && permissionChecker.positionInClub(dto.getClubId()) == null
                 && !permissionChecker.isAdmin()) {
             throw new BusinessException(403, "只能发布自己所在社团的动态");
         }
-        if (dynamic.getLikeCount() == null) {
-            dynamic.setLikeCount(0);
-        }
-        if (dynamic.getCommentCount() == null) {
-            dynamic.setCommentCount(0);
-        }
+
+        Dynamic dynamic = new Dynamic();
+        dynamic.setClubId(dto.getClubId());
+        // 发布人和互动计数由服务端控制
+        dynamic.setUserId(currentUserId);
+        dynamic.setContent(dto.getContent());
+        dynamic.setImages(dto.getImages());
+        dynamic.setLikeCount(0);
+        dynamic.setCommentCount(0);
         dynamicMapper.insert(dynamic);
     }
 
     @Override
-    public void update(Dynamic dynamic) {
-        if (dynamic.getId() == null) {
-            throw new BusinessException("动态ID不能为空");
-        }
-        Dynamic existing = dynamicMapper.selectById(dynamic.getId());
+    public void update(DynamicUpdateDTO dto) {
+        Dynamic existing = dynamicMapper.selectById(dto.getId());
         if (existing == null) {
             throw new BusinessException("动态不存在");
         }
         checkOwnOrAdmin(existing.getUserId());
-        // 发布人与所属社团不可通过更新接口变更
-        dynamic.setUserId(null);
-        dynamic.setClubId(existing.getClubId());
-        dynamicMapper.updateById(dynamic);
+        // 仅允许修改内容与图片，社团归属、发布人和计数保持不变
+        dynamicMapper.update(null, new LambdaUpdateWrapper<Dynamic>()
+                .eq(Dynamic::getId, dto.getId())
+                .set(Dynamic::getContent, dto.getContent())
+                .set(Dynamic::getImages, dto.getImages()));
     }
 
     @Override

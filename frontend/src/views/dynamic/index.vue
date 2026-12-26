@@ -8,10 +8,11 @@
     <div class="card-container">
       <el-card class="publish-card">
         <el-form :model="publishForm" label-width="80px">
-          <el-form-item label="所属社团">
-            <el-select v-model="publishForm.clubId" placeholder="选择发布到哪个社团（可选）" clearable style="width: 260px">
+          <el-form-item label="发布范围">
+            <el-select v-model="publishForm.clubId" style="width: 260px">
+              <el-option label="校园动态（全校可见）" value="" />
               <el-option
-                v-for="club in clubOptions"
+                v-for="club in selectableClubs"
                 :key="club.id"
                 :value="club.id"
                 :label="club.clubName"
@@ -66,7 +67,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Star, ChatDotRound } from '@element-plus/icons-vue'
 import { getDynamicPage, addDynamic, deleteDynamic } from '@/api/dynamic'
@@ -79,9 +80,17 @@ const total = ref(0)
 const query = reactive({ current: 1, size: 10 })
 const clubOptions = ref([])
 const clubMap = ref({})
-const publishForm = reactive({ clubId: null, content: '' })
+const publishForm = reactive({ clubId: '', content: '' })
 const loading = ref(false)
 const submitting = ref(false)
+
+// 普通用户只能选择自己所属的社团，管理员可选全部社团
+const selectableClubs = computed(() => {
+  if (userStore.isAdmin) {
+    return clubOptions.value
+  }
+  return userStore.clubs.map(club => ({ id: club.clubId, clubName: club.clubName }))
+})
 
 const loadClubs = async () => {
   try {
@@ -113,15 +122,15 @@ const submit = async () => {
   submitting.value = true
   try {
     await addDynamic({
-      clubId: publishForm.clubId,
+      clubId: publishForm.clubId === '' ? null : publishForm.clubId,
       content: publishForm.content.trim(),
       images: ''
     })
     ElMessage.success('发布成功')
     publishForm.content = ''
-    publishForm.clubId = null
+    publishForm.clubId = ''
     query.current = 1
-    loadData()
+    await loadData()
   } finally {
     submitting.value = false
   }

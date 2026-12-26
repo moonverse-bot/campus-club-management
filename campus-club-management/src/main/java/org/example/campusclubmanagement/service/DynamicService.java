@@ -1,6 +1,8 @@
 package org.example.campusclubmanagement.service;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import org.example.campusclubmanagement.dto.DynamicCreateDTO;
+import org.example.campusclubmanagement.dto.DynamicUpdateDTO;
 import org.example.campusclubmanagement.entity.Dynamic;
 
 /**
@@ -12,9 +14,9 @@ public interface DynamicService {
 
     Dynamic getById(Long id);
 
-    void add(Dynamic dynamic);
+    void add(DynamicCreateDTO dynamic);
 
-    void update(Dynamic dynamic);
+    void update(DynamicUpdateDTO dynamic);
 
     void delete(Long id);
 }
