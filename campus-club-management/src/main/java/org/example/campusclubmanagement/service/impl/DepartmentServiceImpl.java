@@ -2,11 +2,14 @@ package org.example.campusclubmanagement.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
+import org.example.campusclubmanagement.dto.DepartmentCreateDTO;
+import org.example.campusclubmanagement.dto.DepartmentUpdateDTO;
 import org.example.campusclubmanagement.entity.Department;
 import org.example.campusclubmanagement.exception.BusinessException;
 import org.example.campusclubmanagement.mapper.DepartmentMapper;
 import org.example.campusclubmanagement.service.DepartmentService;
 import org.example.campusclubmanagement.service.PermissionChecker;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -38,13 +41,17 @@ public class DepartmentServiceImpl implements DepartmentService {
     }
 
     @Override
-    public void add(Department department) {
+    public void add(DepartmentCreateDTO dto) {
+        Department department = new Department();
+        BeanUtils.copyProperties(dto, department);
         permissionChecker.checkClubPresident(department.getClubId());
         departmentMapper.insert(department);
     }
 
     @Override
-    public void update(Department department) {
+    public void update(DepartmentUpdateDTO dto) {
+        Department department = new Department();
+        BeanUtils.copyProperties(dto, department);
         if (department.getId() == null) {
             throw new BusinessException("部门ID不能为空");
         }
@@ -53,8 +60,7 @@ public class DepartmentServiceImpl implements DepartmentService {
             throw new BusinessException("部门不存在");
         }
         permissionChecker.checkClubPresident(existing.getClubId());
-        // 部门归属不可通过更新接口变更
-        department.setClubId(null);
+        // 部门归属不可通过更新接口变更（DTO 不包含 clubId）
         departmentMapper.updateById(department);
     }
 

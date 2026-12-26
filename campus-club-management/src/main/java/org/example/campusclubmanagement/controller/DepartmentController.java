@@ -3,6 +3,8 @@ package org.example.campusclubmanagement.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.DepartmentCreateDTO;
+import org.example.campusclubmanagement.dto.DepartmentUpdateDTO;
 import org.example.campusclubmanagement.entity.Department;
 import org.example.campusclubmanagement.service.DepartmentService;
 import org.springframework.web.bind.annotation.*;
@@ -39,7 +41,7 @@ public class DepartmentController {
      * 新增部门
      */
     @PostMapping
-    public Result<Void> add(@Valid @RequestBody Department department) {
+    public Result<Void> add(@Valid @RequestBody DepartmentCreateDTO department) {
         departmentService.add(department);
         return Result.success();
     }
@@ -48,7 +50,7 @@ public class DepartmentController {
      * 更新部门
      */
     @PutMapping
-    public Result<Void> update(@RequestBody Department department) {
+    public Result<Void> update(@Valid @RequestBody DepartmentUpdateDTO department) {
         departmentService.update(department);
         return Result.success();
     }

@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ClubCreateDTO;
 import org.example.campusclubmanagement.dto.ClubQueryDTO;
+import org.example.campusclubmanagement.dto.ClubUpdateDTO;
 import org.example.campusclubmanagement.entity.Club;
 import org.example.campusclubmanagement.entity.ClubMember;
 import org.example.campusclubmanagement.entity.User;
@@ -16,6 +18,7 @@ import org.example.campusclubmanagement.mapper.UserMapper;
 import org.example.campusclubmanagement.service.ClubService;
 import org.example.campusclubmanagement.service.MembershipRoleSyncService;
 import org.example.campusclubmanagement.service.PermissionChecker;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,7 +88,9 @@ public class ClubServiceImpl implements ClubService {
     }
 
     @Override
-    public void add(Club club) {
+    public void add(ClubCreateDTO dto) {
+        Club club = new Club();
+        BeanUtils.copyProperties(dto, club);
         permissionChecker.checkAdmin();
         // 检查社团名称是否已存在
         Long count = clubMapper.selectCount(new LambdaQueryWrapper<Club>()
@@ -103,7 +108,9 @@ public class ClubServiceImpl implements ClubService {
     }
 
     @Override
-    public void update(Club club) {
+    public void update(ClubUpdateDTO dto) {
+        Club club = new Club();
+        BeanUtils.copyProperties(dto, club);
         permissionChecker.checkAdmin();
         if (club.getId() == null) {
             throw new BusinessException("社团ID不能为空");

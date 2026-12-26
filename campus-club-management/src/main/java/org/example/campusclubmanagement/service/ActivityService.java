@@ -1,12 +1,13 @@
 package org.example.campusclubmanagement.service;
 
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
 import org.example.campusclubmanagement.dto.ActivityRegistrationVO;
 import org.example.campusclubmanagement.dto.ActivityReviewDTO;
+import org.example.campusclubmanagement.dto.ActivityUpdateDTO;
 import org.example.campusclubmanagement.dto.ActivityVO;
-import org.example.campusclubmanagement.entity.Activity;
 
 import java.util.List;
 
@@ -21,9 +22,9 @@ public interface ActivityService {
 
     List<ActivityManageOptionDTO> listManageOptions();
 
-    void add(Activity activity);
+    void add(ActivityCreateDTO activity);
 
-    void update(Activity activity);
+    void update(ActivityUpdateDTO activity);
 
     void delete(Long id);
 

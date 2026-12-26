@@ -2,6 +2,7 @@ package org.example.campusclubmanagement.service;
 
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.dto.UserQueryDTO;
+import org.example.campusclubmanagement.dto.UserUpdateDTO;
 import org.example.campusclubmanagement.dto.UserVO;
 import org.example.campusclubmanagement.entity.User;
 
@@ -14,7 +15,7 @@ public interface UserService {
 
     UserVO getById(Long id);
 
-    void update(User user);
+    void update(UserUpdateDTO user);
 
     void delete(Long id);
 

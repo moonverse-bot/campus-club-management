@@ -1,5 +1,7 @@
 package org.example.campusclubmanagement.service;
 
+import org.example.campusclubmanagement.dto.DepartmentCreateDTO;
+import org.example.campusclubmanagement.dto.DepartmentUpdateDTO;
 import org.example.campusclubmanagement.entity.Department;
 
 import java.util.List;
@@ -13,9 +15,9 @@ public interface DepartmentService {
 
     Department getById(Long id);
 
-    void add(Department department);
+    void add(DepartmentCreateDTO department);
 
-    void update(Department department);
+    void update(DepartmentUpdateDTO department);
 
     void delete(Long id);
 }

@@ -4,7 +4,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.ClubCreateDTO;
 import org.example.campusclubmanagement.dto.ClubQueryDTO;
+import org.example.campusclubmanagement.dto.ClubUpdateDTO;
 import org.example.campusclubmanagement.entity.Club;
 import org.example.campusclubmanagement.service.ClubService;
 import org.springframework.web.bind.annotation.*;
@@ -39,7 +41,7 @@ public class ClubController {
      * 新增社团
      */
     @PostMapping
-    public Result<Void> add(@Valid @RequestBody Club club) {
+    public Result<Void> add(@Valid @RequestBody ClubCreateDTO club) {
         clubService.add(club);
         return Result.success();
     }
@@ -48,7 +50,7 @@ public class ClubController {
      * 更新社团
      */
     @PutMapping
-    public Result<Void> update(@RequestBody Club club) {
+    public Result<Void> update(@Valid @RequestBody ClubUpdateDTO club) {
         clubService.update(club);
         return Result.success();
     }

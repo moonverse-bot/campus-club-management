@@ -1,7 +1,9 @@
 package org.example.campusclubmanagement.service;
 
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ClubCreateDTO;
 import org.example.campusclubmanagement.dto.ClubQueryDTO;
+import org.example.campusclubmanagement.dto.ClubUpdateDTO;
 import org.example.campusclubmanagement.entity.Club;
 
 /**
@@ -13,9 +15,9 @@ public interface ClubService {
 
     Club getById(Long id);
 
-    void add(Club club);
+    void add(ClubCreateDTO club);
 
-    void update(Club club);
+    void update(ClubUpdateDTO club);
 
     void delete(Long id);
 

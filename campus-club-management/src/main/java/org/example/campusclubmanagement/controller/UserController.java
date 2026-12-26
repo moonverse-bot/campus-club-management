@@ -1,11 +1,12 @@
 package org.example.campusclubmanagement.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.common.Result;
 import org.example.campusclubmanagement.dto.UserQueryDTO;
+import org.example.campusclubmanagement.dto.UserUpdateDTO;
 import org.example.campusclubmanagement.dto.UserVO;
-import org.example.campusclubmanagement.entity.User;
 import org.example.campusclubmanagement.service.UserService;
 import org.springframework.web.bind.annotation.*;
 
@@ -39,7 +40,7 @@ public class UserController {
      * 更新用户
      */
     @PutMapping
-    public Result<Void> update(@RequestBody User user) {
+    public Result<Void> update(@Valid @RequestBody UserUpdateDTO user) {
         userService.update(user);
         return Result.success();
     }

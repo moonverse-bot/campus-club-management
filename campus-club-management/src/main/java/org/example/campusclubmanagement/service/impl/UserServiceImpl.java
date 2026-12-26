@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.dto.UserQueryDTO;
+import org.example.campusclubmanagement.dto.UserRoleCodeDTO;
+import org.example.campusclubmanagement.dto.UserUpdateDTO;
 import org.example.campusclubmanagement.dto.UserVO;
 import org.example.campusclubmanagement.entity.ClubMember;
 import org.example.campusclubmanagement.entity.User;
@@ -78,7 +80,18 @@ public class UserServiceImpl implements UserService {
                 wrapper
         );
 
-        List<UserVO> records = page.getRecords().stream().map(this::toUserVO).toList();
+        List<UserVO> records;
+        if (page.getRecords().isEmpty()) {
+            records = Collections.emptyList();
+        } else {
+            // 批量查询角色，避免逐条查询造成 N+1
+            Map<Long, List<String>> roleMap = loadRoles(page.getRecords().stream()
+                    .map(User::getId)
+                    .toList());
+            records = page.getRecords().stream()
+                    .map(user -> toUserVO(user, roleMap.getOrDefault(user.getId(), Collections.emptyList())))
+                    .toList();
+        }
         return new PageResult<>(page.getTotal(), page.getPages(), page.getCurrent(), page.getSize(), records);
     }
 
@@ -95,23 +108,17 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public void update(User user) {
-        if (user.getId() == null) {
+    public void update(UserUpdateDTO dto) {
+        if (dto.getId() == null) {
             throw new BusinessException("用户ID不能为空");
         }
-        if (!getCurrentUserId().equals(user.getId())) {
-            checkManagePermission(user.getId());
+        if (!getCurrentUserId().equals(dto.getId())) {
+            checkManagePermission(dto.getId());
         }
 
-        // 个人中心和用户管理共用此接口，只允许修改资料字段。
-        user.setUsername(null);
-        user.setPassword(null);
-        user.setStatus(null);
-        user.setLastLoginTime(null);
-        user.setLastActiveTime(null);
-        user.setCreateTime(null);
-        user.setUpdateTime(null);
-        user.setDeleted(null);
+        // 个人中心和用户管理共用此接口，只允许修改资料字段，DTO 不包含账号/密码/状态/角色等字段
+        User user = new User();
+        BeanUtils.copyProperties(dto, user);
         userMapper.updateById(user);
     }
 
@@ -150,14 +157,33 @@ public class UserServiceImpl implements UserService {
     }
 
     private UserVO toUserVO(User user) {
+        List<String> roles = userRoleMapper.findRoleCodesByUserId(user.getId());
+        return toUserVO(user, roles);
+    }
+
+    private UserVO toUserVO(User user, List<String> roles) {
         UserVO vo = new UserVO();
         BeanUtils.copyProperties(user, vo);
-        List<String> roles = userRoleMapper.findRoleCodesByUserId(user.getId());
         vo.setRoles(roles != null ? roles : Collections.emptyList());
         vo.setOnline(Integer.valueOf(1).equals(user.getStatus())
                 && user.getLastActiveTime() != null
                 && user.getLastActiveTime().isAfter(LocalDateTime.now().minusMinutes(2)));
         return vo;
+    }
+
+    /** 一次查询取回多个用户的角色编码 */
+    private Map<Long, List<String>> loadRoles(List<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<UserRoleCodeDTO> rows = userRoleMapper.findRoleCodesByUserIds(userIds);
+        if (rows == null || rows.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return rows.stream()
+                .filter(row -> row.getUserId() != null && row.getRoleCode() != null)
+                .collect(Collectors.groupingBy(UserRoleCodeDTO::getUserId,
+                        Collectors.mapping(UserRoleCodeDTO::getRoleCode, Collectors.toList())));
     }
 
     private void checkManagePermission(Long targetUserId) {

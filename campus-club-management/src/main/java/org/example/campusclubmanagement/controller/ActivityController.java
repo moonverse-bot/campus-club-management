@@ -4,12 +4,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
 import org.example.campusclubmanagement.dto.ActivityRegistrationVO;
 import org.example.campusclubmanagement.dto.ActivityReviewDTO;
+import org.example.campusclubmanagement.dto.ActivityUpdateDTO;
 import org.example.campusclubmanagement.dto.ActivityVO;
-import org.example.campusclubmanagement.entity.Activity;
 import org.example.campusclubmanagement.service.ActivityService;
 import org.springframework.web.bind.annotation.*;
 
@@ -41,13 +42,13 @@ public class ActivityController {
     }
 
     @PostMapping
-    public Result<Void> add(@Valid @RequestBody Activity activity) {
+    public Result<Void> add(@Valid @RequestBody ActivityCreateDTO activity) {
         activityService.add(activity);
         return Result.success();
     }
 
     @PutMapping
-    public Result<Void> update(@RequestBody Activity activity) {
+    public Result<Void> update(@Valid @RequestBody ActivityUpdateDTO activity) {
         activityService.update(activity);
         return Result.success();
     }

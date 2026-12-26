@@ -5,10 +5,12 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
 import org.example.campusclubmanagement.dto.ActivityRegistrationVO;
 import org.example.campusclubmanagement.dto.ActivityReviewDTO;
+import org.example.campusclubmanagement.dto.ActivityUpdateDTO;
 import org.example.campusclubmanagement.dto.ActivityVO;
 import org.example.campusclubmanagement.entity.Activity;
 import org.example.campusclubmanagement.entity.ActivityRegistration;
@@ -126,7 +128,9 @@ public class ActivityServiceImpl implements ActivityService {
     }
 
     @Override
-    public void add(Activity activity) {
+    public void add(ActivityCreateDTO dto) {
+        Activity activity = new Activity();
+        BeanUtils.copyProperties(dto, activity);
         validateActivity(activity);
         ManagementScope scope = getManagementScope();
         checkNotSuperAdmin(scope, "超级管理员不能新增活动");
@@ -147,7 +151,9 @@ public class ActivityServiceImpl implements ActivityService {
     }
 
     @Override
-    public void update(Activity activity) {
+    public void update(ActivityUpdateDTO dto) {
+        Activity activity = new Activity();
+        BeanUtils.copyProperties(dto, activity);
         if (activity.getId() == null) {
             throw new BusinessException("活动ID不能为空");
         }

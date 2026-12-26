@@ -1,6 +1,7 @@
 package org.example.campusclubmanagement.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -22,5 +23,6 @@ public class BaseEntity implements Serializable {
     private LocalDateTime updateTime;
 
     @TableLogic
+    @JsonIgnore
     private Integer deleted;
 }
