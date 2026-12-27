@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ActivityCancelDTO;
 import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
@@ -51,6 +52,11 @@ public class ActivityServiceImpl implements ActivityService {
     private static final int REGISTRATION_PENDING = 0;
     private static final int REGISTRATION_APPROVED = 1;
     private static final int REGISTRATION_REJECTED = 2;
+    private static final int REGISTRATION_CANCELLED = 3;
+    private static final int ACTIVITY_ENDED = 0;
+    private static final int ACTIVITY_ONGOING = 1;
+    private static final int ACTIVITY_NOT_STARTED = 2;
+    private static final int ACTIVITY_CANCELLED = 3;
     private static final int APPROVAL_PENDING = 0;
     private static final int APPROVAL_APPROVED = 1;
     private static final int APPROVAL_REJECTED = 2;
@@ -144,9 +150,9 @@ public class ActivityServiceImpl implements ActivityService {
         activity.setReviewerId(null);
         activity.setReviewTime(null);
         activity.setReviewRemark(null);
-        if (activity.getStatus() == null) {
-            activity.setStatus(2);
-        }
+        activity.setCancelReason(null);
+        // 状态由开始/结束时间自动计算，忽略客户端传入的 status
+        activity.setStatus(calculateStatus(activity.getStartTime(), activity.getEndTime()));
         activityMapper.insert(activity);
     }
 
@@ -158,6 +164,12 @@ public class ActivityServiceImpl implements ActivityService {
             throw new BusinessException("活动ID不能为空");
         }
         Activity existing = requireActivity(activity.getId());
+        if (Integer.valueOf(ACTIVITY_ENDED).equals(existing.getStatus())) {
+            throw new BusinessException("已结束的活动不能编辑");
+        }
+        if (Integer.valueOf(ACTIVITY_CANCELLED).equals(existing.getStatus())) {
+            throw new BusinessException("已取消的活动不能编辑");
+        }
         ManagementScope scope = getManagementScope();
         checkNotSuperAdmin(scope, "超级管理员只能查看和删除活动");
         checkManagePermission(existing.getClubId(), scope);
@@ -170,22 +182,33 @@ public class ActivityServiceImpl implements ActivityService {
         LocalDateTime startTime = activity.getStartTime() == null ? existing.getStartTime() : activity.getStartTime();
         LocalDateTime endTime = activity.getEndTime() == null ? existing.getEndTime() : activity.getEndTime();
         validateTime(startTime, endTime);
+        // 允许清空报名截止时间，清空后按开始时间处理
+        LocalDateTime registrationDeadline = activity.getRegistrationDeadline();
+        validateRegistrationDeadline(registrationDeadline, startTime);
         if (activity.getTitle() == null || activity.getTitle().isBlank()) {
             throw new BusinessException("活动标题不能为空");
         }
-        validateStatusAndCapacity(activity.getMaxParticipants(), activity.getStatus());
+        validateCapacity(activity.getMaxParticipants());
+        Integer calculatedStatus = calculateStatus(startTime, endTime);
 
         activity.setTitle(activity.getTitle().trim());
+        activity.setStatus(calculatedStatus);
         activity.setCurrentParticipants(null);
         activity.setOrganizerId(null);
         activity.setApprovalStatus(null);
         activity.setReviewerId(null);
         activity.setReviewTime(null);
         activity.setReviewRemark(null);
+        activity.setCancelReason(null);
         activity.setCreateTime(null);
         activity.setUpdateTime(null);
         activity.setDeleted(null);
         activityMapper.updateById(activity);
+        // null 字段不会被 updateById 更新，报名截止时间需显式清空
+        activityMapper.update(null, new LambdaUpdateWrapper<Activity>()
+                .eq(Activity::getId, existing.getId())
+                .set(Activity::getRegistrationDeadline, registrationDeadline)
+                .set(Activity::getStatus, calculatedStatus));
         if (Integer.valueOf(APPROVAL_REJECTED).equals(existing.getApprovalStatus())
                 && scope.fundingClubIds().contains(existing.getClubId())) {
             activityMapper.update(null, new LambdaUpdateWrapper<Activity>()
@@ -233,6 +256,57 @@ public class ActivityServiceImpl implements ActivityService {
 
     @Override
     @Transactional
+    public int refreshActivityStatuses() {
+        List<Activity> activities = activityMapper.selectList(new LambdaQueryWrapper<Activity>()
+                .ne(Activity::getStatus, ACTIVITY_CANCELLED)
+                .isNotNull(Activity::getStartTime)
+                .isNotNull(Activity::getEndTime));
+        int updated = 0;
+        for (Activity activity : activities) {
+            Integer targetStatus = calculateStatus(activity.getStartTime(), activity.getEndTime());
+            if (targetStatus == null || targetStatus.equals(activity.getStatus())) {
+                continue;
+            }
+            updated += activityMapper.update(null, new LambdaUpdateWrapper<Activity>()
+                    .eq(Activity::getId, activity.getId())
+                    .ne(Activity::getStatus, ACTIVITY_CANCELLED)
+                    .set(Activity::getStatus, targetStatus));
+        }
+        return updated;
+    }
+
+    @Override
+    @Transactional
+    public void cancelActivity(Long id, ActivityCancelDTO cancelDTO) {
+        Activity activity = requireActivity(id);
+        checkManagePermission(activity.getClubId(), getManagementScope());
+        if (!Integer.valueOf(APPROVAL_APPROVED).equals(activity.getApprovalStatus())) {
+            throw new BusinessException("只有审批通过的活动可以取消");
+        }
+        if (Integer.valueOf(ACTIVITY_ENDED).equals(activity.getStatus())) {
+            throw new BusinessException("已结束的活动不能取消");
+        }
+        if (Integer.valueOf(ACTIVITY_CANCELLED).equals(activity.getStatus())) {
+            throw new BusinessException("活动已取消，请勿重复操作");
+        }
+        String reason = cancelDTO == null || cancelDTO.getReason() == null
+                ? null : cancelDTO.getReason().trim();
+        if (reason != null && reason.isEmpty()) {
+            reason = null;
+        }
+        int updated = activityMapper.update(null, new LambdaUpdateWrapper<Activity>()
+                .eq(Activity::getId, id)
+                .eq(Activity::getApprovalStatus, APPROVAL_APPROVED)
+                .in(Activity::getStatus, ACTIVITY_ONGOING, ACTIVITY_NOT_STARTED)
+                .set(Activity::getStatus, ACTIVITY_CANCELLED)
+                .set(Activity::getCancelReason, reason));
+        if (updated == 0) {
+            throw new BusinessException("活动状态已变更，请刷新后重试");
+        }
+    }
+
+    @Override
+    @Transactional
     public void register(Long activityId) {
         Activity activity = requireActivity(activityId);
         Long userId = getCurrentUserId();
@@ -262,7 +336,7 @@ public class ActivityServiceImpl implements ActivityService {
         } else {
             int updated = registrationMapper.update(null, new LambdaUpdateWrapper<ActivityRegistration>()
                     .eq(ActivityRegistration::getId, existing.getId())
-                    .eq(ActivityRegistration::getStatus, REGISTRATION_REJECTED)
+                    .in(ActivityRegistration::getStatus, REGISTRATION_REJECTED, REGISTRATION_CANCELLED)
                     .set(ActivityRegistration::getStatus, REGISTRATION_PENDING)
                     .set(ActivityRegistration::getReviewerId, null)
                     .set(ActivityRegistration::getReviewTime, null)
@@ -270,6 +344,37 @@ public class ActivityServiceImpl implements ActivityService {
             if (updated == 0) {
                 throw new BusinessException("报名状态已变更，请刷新后重试");
             }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void cancelRegistration(Long activityId) {
+        Activity activity = requireActivity(activityId);
+        if (!Integer.valueOf(ACTIVITY_NOT_STARTED).equals(activity.getStatus())) {
+            throw new BusinessException("活动已开始、已结束或已取消，不能取消报名");
+        }
+        Long userId = getCurrentUserId();
+        ActivityRegistration registration = registrationMapper.selectOne(new LambdaQueryWrapper<ActivityRegistration>()
+                .eq(ActivityRegistration::getActivityId, activityId)
+                .eq(ActivityRegistration::getUserId, userId));
+        if (registration == null) {
+            throw new BusinessException("您尚未报名该活动");
+        }
+        if (!Integer.valueOf(REGISTRATION_PENDING).equals(registration.getStatus())
+                && !Integer.valueOf(REGISTRATION_APPROVED).equals(registration.getStatus())) {
+            throw new BusinessException("当前报名状态不能取消");
+        }
+        int updated = registrationMapper.update(null, new LambdaUpdateWrapper<ActivityRegistration>()
+                .eq(ActivityRegistration::getId, registration.getId())
+                .in(ActivityRegistration::getStatus, REGISTRATION_PENDING, REGISTRATION_APPROVED)
+                .set(ActivityRegistration::getStatus, REGISTRATION_CANCELLED));
+        if (updated == 0) {
+            throw new BusinessException("报名状态已变更，请刷新后重试");
+        }
+        if (Integer.valueOf(REGISTRATION_APPROVED).equals(registration.getStatus())) {
+            // 已通过的名额需要释放，SQL 保证不会减成负数
+            activityMapper.decreaseParticipants(activityId);
         }
     }
 
@@ -451,7 +556,8 @@ public class ActivityServiceImpl implements ActivityService {
             throw new BusinessException("负责社团不存在");
         }
         validateTime(activity.getStartTime(), activity.getEndTime());
-        validateStatusAndCapacity(activity.getMaxParticipants(), activity.getStatus());
+        validateRegistrationDeadline(activity.getRegistrationDeadline(), activity.getStartTime());
+        validateCapacity(activity.getMaxParticipants());
     }
 
     private void validateTime(LocalDateTime startTime, LocalDateTime endTime) {
@@ -463,19 +569,51 @@ public class ActivityServiceImpl implements ActivityService {
         }
     }
 
-    private void validateStatusAndCapacity(Integer maxParticipants, Integer status) {
+    private void validateRegistrationDeadline(LocalDateTime registrationDeadline, LocalDateTime startTime) {
+        if (registrationDeadline == null) {
+            return;
+        }
+        if (startTime != null && registrationDeadline.isAfter(startTime)) {
+            throw new BusinessException("报名截止时间不能晚于活动开始时间");
+        }
+    }
+
+    private void validateCapacity(Integer maxParticipants) {
         if (maxParticipants != null && maxParticipants < 0) {
             throw new BusinessException("最大参与人数不能小于0");
         }
-        if (status != null && (status < 0 || status > 3)) {
-            throw new BusinessException("活动状态无效");
+    }
+
+    /** 按开始/结束时间计算活动状态：0-已结束，1-进行中，2-未开始 */
+    private Integer calculateStatus(LocalDateTime startTime, LocalDateTime endTime) {
+        if (startTime == null || endTime == null) {
+            return null;
         }
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(startTime)) {
+            return ACTIVITY_NOT_STARTED;
+        }
+        if (now.isAfter(endTime)) {
+            return ACTIVITY_ENDED;
+        }
+        return ACTIVITY_ONGOING;
+    }
+
+    /** 报名截止时间：未设置时按开始时间处理 */
+    private LocalDateTime registrationDeadlineOf(Activity activity) {
+        return activity.getRegistrationDeadline() != null
+                ? activity.getRegistrationDeadline() : activity.getStartTime();
+    }
+
+    private boolean isRegistrationClosed(Activity activity) {
+        LocalDateTime deadline = registrationDeadlineOf(activity);
+        return deadline == null || !LocalDateTime.now().isBefore(deadline);
     }
 
     private boolean canRegister(Activity activity, Integer registrationStatus) {
         if (!Integer.valueOf(APPROVAL_APPROVED).equals(activity.getApprovalStatus())
-                || !Integer.valueOf(2).equals(activity.getStatus())
-                || (activity.getEndTime() != null && !activity.getEndTime().isAfter(LocalDateTime.now()))
+                || !Integer.valueOf(ACTIVITY_NOT_STARTED).equals(activity.getStatus())
+                || isRegistrationClosed(activity)
                 || Integer.valueOf(REGISTRATION_PENDING).equals(registrationStatus)
                 || Integer.valueOf(REGISTRATION_APPROVED).equals(registrationStatus)) {
             return false;
@@ -495,9 +633,11 @@ public class ActivityServiceImpl implements ActivityService {
         if (Integer.valueOf(REGISTRATION_APPROVED).equals(registrationStatus)) {
             return "您已报名成功，请勿重复报名";
         }
-        if (!Integer.valueOf(2).equals(activity.getStatus())
-                || (activity.getEndTime() != null && !activity.getEndTime().isAfter(LocalDateTime.now()))) {
+        if (!Integer.valueOf(ACTIVITY_NOT_STARTED).equals(activity.getStatus())) {
             return "当前活动不可报名";
+        }
+        if (isRegistrationClosed(activity)) {
+            return "报名已截止";
         }
         return "活动报名人数已满";
     }

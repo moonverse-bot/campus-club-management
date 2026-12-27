@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.PageResult;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.ActivityCancelDTO;
 import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
@@ -68,6 +69,19 @@ public class ActivityController {
     @PostMapping("/{id}/registrations")
     public Result<Void> register(@PathVariable Long id) {
         activityService.register(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/registrations/cancel")
+    public Result<Void> cancelRegistration(@PathVariable Long id) {
+        activityService.cancelRegistration(id);
+        return Result.success();
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Result<Void> cancelActivity(@PathVariable Long id,
+                                       @Valid @RequestBody ActivityCancelDTO cancelDTO) {
+        activityService.cancelActivity(id, cancelDTO);
         return Result.success();
     }
 

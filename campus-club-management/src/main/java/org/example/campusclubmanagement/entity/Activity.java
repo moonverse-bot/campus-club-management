@@ -36,11 +36,17 @@ public class Activity extends BaseEntity {
     @NotNull(message = "活动结束时间不能为空")
     private LocalDateTime endTime;
 
+    /** 报名截止时间，为空时按开始时间处理 */
+    private LocalDateTime registrationDeadline;
+
     private Integer maxParticipants;
 
     private Integer currentParticipants;
 
     private Integer status;
+
+    /** 活动取消原因 */
+    private String cancelReason;
 
     private Long organizerId;
 

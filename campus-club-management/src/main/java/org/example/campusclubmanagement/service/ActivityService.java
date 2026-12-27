@@ -1,6 +1,7 @@
 package org.example.campusclubmanagement.service;
 
 import org.example.campusclubmanagement.common.PageResult;
+import org.example.campusclubmanagement.dto.ActivityCancelDTO;
 import org.example.campusclubmanagement.dto.ActivityCreateDTO;
 import org.example.campusclubmanagement.dto.ActivityManageOptionDTO;
 import org.example.campusclubmanagement.dto.ActivityQueryDTO;
@@ -30,7 +31,14 @@ public interface ActivityService {
 
     void reviewActivity(Long id, ActivityReviewDTO reviewDTO);
 
+    /** 按开始/结束时间刷新未取消活动的状态，返回更新的活动数 */
+    int refreshActivityStatuses();
+
+    void cancelActivity(Long id, ActivityCancelDTO cancelDTO);
+
     void register(Long activityId);
+
+    void cancelRegistration(Long activityId);
 
     List<ActivityRegistrationVO> listRegistrations(Long activityId);
 

@@ -39,6 +39,9 @@ public class ActivityCreateDTO implements Serializable {
     @NotNull(message = "活动结束时间不能为空")
     private LocalDateTime endTime;
 
+    /** 报名截止时间，可为空，不为空时不能晚于开始时间 */
+    private LocalDateTime registrationDeadline;
+
     @Min(value = 0, message = "最大参与人数不能小于0")
     @Max(value = 100000, message = "最大参与人数过大")
     private Integer maxParticipants;
