@@ -287,3 +287,33 @@ CREATE TABLE `club_join_application` (
     KEY `idx_club_status` (`club_id`, `status`),
     KEY `idx_user_status` (`user_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入社申请表';
+
+-- =============================================
+-- 12. 动态点赞表（取消点赞为物理删除）
+-- =============================================
+DROP TABLE IF EXISTS `dynamic_like`;
+CREATE TABLE `dynamic_like` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    `dynamic_id` BIGINT NOT NULL COMMENT '动态ID',
+    `user_id` BIGINT NOT NULL COMMENT '点赞用户ID',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '点赞时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_dynamic_user` (`dynamic_id`, `user_id`),
+    KEY `idx_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态点赞表';
+
+-- =============================================
+-- 13. 动态评论表
+-- =============================================
+DROP TABLE IF EXISTS `dynamic_comment`;
+CREATE TABLE `dynamic_comment` (
+    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    `dynamic_id` BIGINT NOT NULL COMMENT '动态ID',
+    `user_id` BIGINT NOT NULL COMMENT '评论用户ID',
+    `content` VARCHAR(500) NOT NULL COMMENT '评论内容',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted` TINYINT DEFAULT 0 COMMENT '逻辑删除',
+    PRIMARY KEY (`id`),
+    KEY `idx_dynamic_time` (`dynamic_id`, `create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态评论表';
