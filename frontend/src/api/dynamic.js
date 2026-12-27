@@ -42,3 +42,37 @@ export function deleteDynamic(id) {
     method: 'delete'
   })
 }
+
+// 点赞/取消点赞
+export function toggleDynamicLike(id) {
+  return request({
+    url: `/dynamics/${id}/like`,
+    method: 'post'
+  })
+}
+
+// 动态评论分页
+export function getDynamicComments(id, params) {
+  return request({
+    url: `/dynamics/${id}/comments`,
+    method: 'get',
+    params
+  })
+}
+
+// 发表评论
+export function addDynamicComment(id, data) {
+  return request({
+    url: `/dynamics/${id}/comments`,
+    method: 'post',
+    data
+  })
+}
+
+// 删除评论
+export function deleteDynamicComment(commentId) {
+  return request({
+    url: `/dynamics/comments/${commentId}`,
+    method: 'delete'
+  })
+}

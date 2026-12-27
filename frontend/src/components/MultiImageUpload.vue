@@ -71,22 +71,24 @@ const handleChange = async (event) => {
   const accepted = files.slice(0, remaining).filter(validateImageFile)
   if (!accepted.length) return
   uploading.value = true
-  try {
-    const urls = [...images.value]
-    for (const file of accepted) {
+  // 每成功一张立即追加并回显，中途失败保留已成功的图片
+  const urls = [...images.value]
+  let uploaded = 0
+  for (const file of accepted) {
+    try {
       const res = await uploadImage(file)
       if (res.data?.url) {
         urls.push(res.data.url)
+        uploaded += 1
+        emit('update:modelValue', [...urls])
       }
+    } catch (e) {
+      // 错误提示由请求拦截器统一处理，继续上传剩余图片
     }
-    emit('update:modelValue', urls)
-    if (urls.length > images.value.length) {
-      ElMessage.success('图片上传成功')
-    }
-  } catch (e) {
-    // 失败提示由请求拦截器统一处理，保留已上传的图片
-  } finally {
-    uploading.value = false
+  }
+  uploading.value = false
+  if (uploaded > 0) {
+    ElMessage.success('图片上传成功')
   }
 }
 

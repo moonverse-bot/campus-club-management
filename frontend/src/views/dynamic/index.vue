@@ -58,9 +58,21 @@
             />
           </div>
           <div class="dynamic-footer">
-            <span class="action"><el-icon><Star /></el-icon> {{ item.likeCount || 0 }}</span>
-            <span class="action"><el-icon><ChatDotRound /></el-icon> {{ item.commentCount || 0 }}</span>
-            <el-button v-if="isMine(item)" size="small" type="danger" link @click="handleDelete(item)">删除</el-button>
+            <el-button
+              link
+              class="action like-action"
+              :class="{ 'is-liked': item.liked }"
+              @click="handleToggleLike(item)"
+            >
+              <el-icon><StarFilled v-if="item.liked" /><Star v-else /></el-icon>
+              {{ item.likeCount || 0 }}
+            </el-button>
+            <el-button link class="action" @click="handleOpenComments(item)">
+              <el-icon><ChatDotRound /></el-icon>
+              {{ item.commentCount || 0 }}
+            </el-button>
+            <el-button v-if="canManage(item)" size="small" type="primary" link @click="handleEdit(item)">编辑</el-button>
+            <el-button v-if="canManage(item)" size="small" type="danger" link @click="handleDelete(item)">删除</el-button>
           </div>
         </el-card>
         <el-empty v-if="!loading && list.length === 0" description="还没有动态，快来发布第一条吧" />
@@ -78,14 +90,96 @@
         />
       </div>
     </div>
+
+    <!-- 编辑动态 -->
+    <el-dialog v-model="editVisible" title="编辑动态" width="520px">
+      <el-form label-width="80px">
+        <el-form-item label="动态内容">
+          <el-input
+            v-model="editForm.content"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            placeholder="请输入动态内容"
+          />
+        </el-form-item>
+        <el-form-item label="动态图片">
+          <MultiImageUpload v-model="editForm.images" :limit="9" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" :loading="editSubmitting" @click="handleSaveEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 评论弹窗 -->
+    <el-dialog v-model="commentVisible" title="动态评论" width="560px">
+      <div class="comment-list" v-loading="commentLoading">
+        <div v-for="comment in comments" :key="comment.id" class="comment-item">
+          <el-avatar :size="36" :src="comment.avatar || undefined">
+            {{ (comment.nickname || comment.realName || comment.username || '?').slice(0, 1) }}
+          </el-avatar>
+          <div class="comment-body">
+            <div class="comment-head">
+              <span class="comment-name">{{ comment.nickname || comment.realName || comment.username }}</span>
+              <span class="comment-time">{{ formatTime(comment.createTime) }}</span>
+              <el-button
+                v-if="canDeleteComment(comment)"
+                size="small"
+                type="danger"
+                link
+                class="comment-delete"
+                @click="handleDeleteComment(comment)"
+              >删除</el-button>
+            </div>
+            <div class="comment-content">{{ comment.content }}</div>
+          </div>
+        </div>
+        <el-empty v-if="!commentLoading && comments.length === 0" description="还没有评论，来抢沙发吧" />
+      </div>
+      <div class="comment-pagination">
+        <el-pagination
+          v-model:current-page="commentPage.current"
+          :page-size="commentPage.size"
+          :total="commentPage.total"
+          layout="total, prev, pager, next"
+          small
+          @current-change="loadComments"
+        />
+      </div>
+      <template #footer>
+        <div class="comment-input">
+          <el-input
+            v-model="newComment"
+            type="textarea"
+            :rows="2"
+            maxlength="500"
+            show-word-limit
+            placeholder="写下你的评论..."
+          />
+          <el-button type="primary" :loading="commentSubmitting" @click="handleAddComment">发表评论</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Star, ChatDotRound } from '@element-plus/icons-vue'
-import { getDynamicPage, addDynamic, deleteDynamic } from '@/api/dynamic'
+import { Star, StarFilled, ChatDotRound } from '@element-plus/icons-vue'
+import {
+  getDynamicPage,
+  addDynamic,
+  updateDynamic,
+  deleteDynamic,
+  toggleDynamicLike,
+  getDynamicComments,
+  addDynamicComment,
+  deleteDynamicComment
+} from '@/api/dynamic'
 import { getClubPage } from '@/api/club'
 import MultiImageUpload from '@/components/MultiImageUpload.vue'
 import { useUserStore } from '@/store/user'
@@ -165,8 +259,130 @@ const handleDelete = async (row) => {
 }
 
 const isMine = (row) => userStore.userInfo?.id === row.userId
+const canManage = (row) => isMine(row) || userStore.isAdmin
 const imagesOf = (item) => (item.images ? item.images.split(',').filter(Boolean) : [])
 const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || ''
+
+// ---------- 点赞 ----------
+const likingIds = reactive({})
+
+const handleToggleLike = async (row) => {
+  if (likingIds[row.id]) return
+  likingIds[row.id] = true
+  try {
+    const res = await toggleDynamicLike(row.id)
+    row.liked = !!res.data?.liked
+    row.likeCount = res.data?.likeCount ?? row.likeCount
+  } catch (e) {
+    // 失败提示由请求拦截器统一处理，保持原状态
+  } finally {
+    likingIds[row.id] = false
+  }
+}
+
+// ---------- 编辑 ----------
+const editVisible = ref(false)
+const editSubmitting = ref(false)
+const editForm = reactive({ id: null, content: '', images: [] })
+
+const handleEdit = (row) => {
+  editForm.id = row.id
+  editForm.content = row.content || ''
+  editForm.images = imagesOf(row)
+  editVisible.value = true
+}
+
+const handleSaveEdit = async () => {
+  if (!editForm.content?.trim()) {
+    ElMessage.warning('请输入动态内容')
+    return
+  }
+  editSubmitting.value = true
+  try {
+    await updateDynamic({
+      id: editForm.id,
+      content: editForm.content.trim(),
+      images: editForm.images.join(',')
+    })
+    ElMessage.success('编辑成功')
+    editVisible.value = false
+    await loadData()
+  } finally {
+    editSubmitting.value = false
+  }
+}
+
+// ---------- 评论 ----------
+const commentVisible = ref(false)
+const commentLoading = ref(false)
+const commentSubmitting = ref(false)
+const currentDynamic = ref(null)
+const comments = ref([])
+const newComment = ref('')
+const commentPage = reactive({ current: 1, size: 10, total: 0 })
+
+const loadComments = async () => {
+  if (!currentDynamic.value) return
+  commentLoading.value = true
+  try {
+    const res = await getDynamicComments(currentDynamic.value.id, {
+      current: commentPage.current,
+      size: commentPage.size
+    })
+    comments.value = res.data?.records || []
+    commentPage.total = res.data?.total || 0
+  } finally {
+    commentLoading.value = false
+  }
+}
+
+const handleOpenComments = async (row) => {
+  currentDynamic.value = row
+  commentPage.current = 1
+  newComment.value = ''
+  commentVisible.value = true
+  await loadComments()
+}
+
+const canDeleteComment = (comment) => {
+  const userId = userStore.userInfo?.id
+  return userStore.isAdmin
+    || comment.userId === userId
+    || currentDynamic.value?.userId === userId
+}
+
+const handleAddComment = async () => {
+  if (!newComment.value.trim()) {
+    ElMessage.warning('请输入评论内容')
+    return
+  }
+  commentSubmitting.value = true
+  try {
+    await addDynamicComment(currentDynamic.value.id, { content: newComment.value.trim() })
+    newComment.value = ''
+    currentDynamic.value.commentCount = (currentDynamic.value.commentCount || 0) + 1
+    commentPage.current = 1
+    await loadComments()
+    ElMessage.success('评论成功')
+  } finally {
+    commentSubmitting.value = false
+  }
+}
+
+const handleDeleteComment = async (comment) => {
+  try {
+    await ElMessageBox.confirm('确定删除该评论吗？', '提示', { type: 'warning' })
+  } catch (e) {
+    return
+  }
+  await deleteDynamicComment(comment.id)
+  ElMessage.success('已删除')
+  currentDynamic.value.commentCount = Math.max(0, (currentDynamic.value.commentCount || 0) - 1)
+  if (comments.value.length === 1 && commentPage.current > 1) {
+    commentPage.current -= 1
+  }
+  await loadComments()
+}
 
 onMounted(async () => {
   await loadClubs()
@@ -224,5 +440,59 @@ onMounted(async () => {
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+.like-action.is-liked {
+  color: #f7ba2a;
+  --el-button-text-color: #f7ba2a;
+}
+.comment-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.comment-item {
+  display: flex;
+  gap: 10px;
+}
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  .comment-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #303133;
+  }
+  .comment-time {
+    font-size: 12px;
+    color: #909399;
+  }
+  .comment-delete {
+    margin-left: auto;
+  }
+}
+.comment-content {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #303133;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.comment-pagination {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+.comment-input {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
 }
 </style>
