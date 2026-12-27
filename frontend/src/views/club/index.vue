@@ -40,9 +40,13 @@
 
       <!-- 社团表格 -->
       <el-table :data="tableData" stripe style="width: 100%" v-loading="loading">
-        <el-table-column prop="clubName" label="社团名称" width="180">
+        <el-table-column prop="clubName" label="社团名称" width="210">
           <template #default="{ row }">
-            <el-link type="primary" @click="handleViewDetail(row)">{{ row.clubName }}</el-link>
+            <div class="club-name-cell">
+              <el-avatar v-if="row.logo" :size="24" :src="row.logo" class="club-logo" />
+              <el-avatar v-else :size="24" class="club-logo"><el-icon><OfficeBuilding /></el-icon></el-avatar>
+              <el-link type="primary" @click="handleViewDetail(row)">{{ row.clubName }}</el-link>
+            </div>
           </template>
         </el-table-column>
         <el-table-column prop="clubCode" label="社团编码" width="120" />
@@ -110,6 +114,9 @@
         <el-form-item label="指导老师">
           <el-input v-model="form.advisor" placeholder="请输入指导老师姓名" />
         </el-form-item>
+        <el-form-item label="社团 Logo">
+          <ImageUpload v-model="form.logo" tip="支持 jpg、jpeg、png、gif，单张不超过5MB" />
+        </el-form-item>
         <el-form-item label="社团简介">
           <el-input v-model="form.description" type="textarea" :rows="4" placeholder="请输入社团简介" />
         </el-form-item>
@@ -134,6 +141,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getClubPage, addClub, updateClub, deleteClub } from '@/api/club'
+import ImageUpload from '@/components/ImageUpload.vue'
 import { useUserStore } from '@/store/user'
 
 const router = useRouter()
@@ -161,6 +169,7 @@ const form = reactive({
   category: '',
   advisor: '',
   description: '',
+  logo: '',
   status: 1
 })
 
@@ -215,7 +224,7 @@ const handleAdd = () => {
   isEdit.value = false
   Object.assign(form, {
     id: null, clubName: '', clubCode: '', category: '',
-    advisor: '', description: '', status: 1
+    advisor: '', description: '', logo: '', status: 1
   })
   dialogVisible.value = true
 }
@@ -268,5 +277,17 @@ onMounted(() => loadData())
   margin-top: 16px;
   display: flex;
   justify-content: flex-end;
+}
+
+.club-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.club-logo {
+  background: #f5f7fa;
+  color: #909399;
+  flex-shrink: 0;
 }
 </style>

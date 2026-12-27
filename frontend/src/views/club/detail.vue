@@ -11,7 +11,15 @@
       <el-card shadow="hover" class="info-card">
         <div class="info-header">
           <div class="info-logo">
-            <el-icon :size="60"><OfficeBuilding /></el-icon>
+            <el-image
+              v-if="club?.logo"
+              :src="club.logo"
+              fit="cover"
+              class="club-logo-image"
+              :preview-src-list="[club.logo]"
+              preview-teleported
+            />
+            <el-icon v-else :size="60"><OfficeBuilding /></el-icon>
           </div>
           <div class="info-detail">
             <h2>{{ club?.clubName }}</h2>
@@ -658,6 +666,12 @@ onMounted(() => loadData())
     justify-content: center;
     color: #fff;
     flex-shrink: 0;
+
+    .club-logo-image {
+      width: 100px;
+      height: 100px;
+      border-radius: 16px;
+    }
   }
 
   .info-detail {

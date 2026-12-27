@@ -179,6 +179,9 @@
           <el-input-number v-model="form.maxParticipants" :min="0" :max="9999" />
           <span class="form-tip">0表示不限，只有审核通过的报名计入人数</span>
         </el-form-item>
+        <el-form-item label="活动封面">
+          <ImageUpload v-model="form.coverImage" tip="支持 jpg、jpeg、png、gif，单张不超过5MB" />
+        </el-form-item>
         <el-form-item label="活动内容">
           <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入活动内容" />
         </el-form-item>
@@ -193,6 +196,15 @@
     </el-dialog>
 
     <el-dialog v-model="detailVisible" title="活动详情" width="620px">
+      <div v-if="currentActivity.coverImage" class="activity-cover">
+        <el-image
+          :src="currentActivity.coverImage"
+          fit="cover"
+          class="activity-cover__image"
+          :preview-src-list="[currentActivity.coverImage]"
+          preview-teleported
+        />
+      </div>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="活动标题" :span="2">{{ currentActivity.title }}</el-descriptions-item>
         <el-descriptions-item label="负责社团">{{ currentActivity.clubName || '-' }}</el-descriptions-item>
@@ -235,11 +247,25 @@
           </template>
         </el-table-column>
         <el-table-column prop="reviewRemark" label="审核意见" min-width="120" show-overflow-tooltip />
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <template v-if="row.status === 0">
-              <el-button size="small" type="success" link :loading="reviewingId === row.id" @click="handleReview(row, 1)">通过</el-button>
+              <el-button
+                v-if="currentActivity.status !== 0 && currentActivity.status !== 3"
+                size="small"
+                type="success"
+                link
+                :loading="reviewingId === row.id"
+                @click="handleReview(row, 1)"
+              >通过</el-button>
               <el-button size="small" type="danger" link :loading="reviewingId === row.id" @click="handleReview(row, 2)">拒绝</el-button>
+              <el-tooltip
+                v-if="currentActivity.status === 0 || currentActivity.status === 3"
+                :content="currentActivity.status === 0 ? '活动已结束，不能通过报名' : '活动已取消，不能通过报名'"
+                placement="top"
+              >
+                <span class="disabled-action">不能通过</span>
+              </el-tooltip>
             </template>
             <span v-else class="disabled-action">{{ row.status === 3 ? '已取消' : '已审核' }}</span>
           </template>
@@ -338,6 +364,7 @@ import {
   cancelActivity,
   cancelActivityRegistration
 } from '@/api/activity'
+import ImageUpload from '@/components/ImageUpload.vue'
 import { createFundingApplication, getMyFundingApplications } from '@/api/funding'
 import { useUserStore } from '@/store/user'
 
@@ -384,7 +411,8 @@ const emptyForm = () => ({
   endTime: null,
   registrationDeadline: null,
   maxParticipants: 0,
-  content: ''
+  content: '',
+  coverImage: ''
 })
 const form = reactive(emptyForm())
 const currentRequiresApproval = computed(() =>
@@ -494,7 +522,8 @@ const handleSubmit = async () => {
       endTime: form.endTime,
       registrationDeadline: form.registrationDeadline || null,
       maxParticipants: form.maxParticipants,
-      content: form.content
+      content: form.content,
+      coverImage: form.coverImage || ''
     }
     if (isEdit.value) {
       data.id = form.id
@@ -726,6 +755,16 @@ onMounted(async () => {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.7;
+}
+.activity-cover {
+  margin-bottom: 16px;
+  text-align: center;
+
+  &__image {
+    width: 100%;
+    max-height: 260px;
+    border-radius: 8px;
+  }
 }
 .disabled-action {
   color: #909399;

@@ -29,6 +29,9 @@
               placeholder="说点什么吧..."
             />
           </el-form-item>
+          <el-form-item label="动态图片">
+            <MultiImageUpload v-model="publishForm.images" :limit="9" />
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="submitting" @click="submit">发布动态</el-button>
           </el-form-item>
@@ -42,6 +45,18 @@
             <span class="time">{{ formatTime(item.createTime) }}</span>
           </div>
           <div class="dynamic-content">{{ item.content }}</div>
+          <div v-if="imagesOf(item).length" class="dynamic-images">
+            <el-image
+              v-for="(url, index) in imagesOf(item)"
+              :key="url"
+              :src="url"
+              fit="cover"
+              class="dynamic-image"
+              :preview-src-list="imagesOf(item)"
+              :initial-index="index"
+              preview-teleported
+            />
+          </div>
           <div class="dynamic-footer">
             <span class="action"><el-icon><Star /></el-icon> {{ item.likeCount || 0 }}</span>
             <span class="action"><el-icon><ChatDotRound /></el-icon> {{ item.commentCount || 0 }}</span>
@@ -72,6 +87,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Star, ChatDotRound } from '@element-plus/icons-vue'
 import { getDynamicPage, addDynamic, deleteDynamic } from '@/api/dynamic'
 import { getClubPage } from '@/api/club'
+import MultiImageUpload from '@/components/MultiImageUpload.vue'
 import { useUserStore } from '@/store/user'
 
 const userStore = useUserStore()
@@ -82,7 +98,7 @@ const total = ref(0)
 const query = reactive({ current: 1, size: 10 })
 const clubOptions = ref([])
 const clubMap = ref({})
-const publishForm = reactive({ clubId: CAMPUS_CLUB_VALUE, content: '' })
+const publishForm = reactive({ clubId: CAMPUS_CLUB_VALUE, content: '', images: [] })
 const loading = ref(false)
 const submitting = ref(false)
 
@@ -126,11 +142,12 @@ const submit = async () => {
     await addDynamic({
       clubId: publishForm.clubId === CAMPUS_CLUB_VALUE ? null : publishForm.clubId,
       content: publishForm.content.trim(),
-      images: ''
+      images: publishForm.images.join(',')
     })
     ElMessage.success('发布成功')
     publishForm.content = ''
     publishForm.clubId = CAMPUS_CLUB_VALUE
+    publishForm.images = []
     query.current = 1
     await loadData()
   } finally {
@@ -148,6 +165,7 @@ const handleDelete = async (row) => {
 }
 
 const isMine = (row) => userStore.userInfo?.id === row.userId
+const imagesOf = (item) => (item.images ? item.images.split(',').filter(Boolean) : [])
 const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || ''
 
 onMounted(async () => {
@@ -187,6 +205,20 @@ onMounted(async () => {
   font-size: 13px;
   .action { display: flex; align-items: center; gap: 4px; }
   margin-left: auto;
+}
+.dynamic-images {
+  display: grid;
+  grid-template-columns: repeat(3, 120px);
+  gap: 8px;
+  margin-top: 10px;
+
+  .dynamic-image {
+    width: 120px;
+    height: 120px;
+    border-radius: 8px;
+    border: 1px solid #ebeef5;
+    cursor: pointer;
+  }
 }
 .pagination-wrapper {
   margin-top: 16px;

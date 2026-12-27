@@ -10,9 +10,20 @@
       <el-col :span="8">
         <el-card shadow="hover" class="profile-card">
           <div class="avatar-wrapper">
-            <el-avatar :size="100" class="avatar">
-              <el-icon :size="50"><UserFilled /></el-icon>
-            </el-avatar>
+            <div class="avatar-clickable" @click="triggerAvatarSelect">
+              <el-avatar :size="100" :src="userInfo.avatar || undefined" class="avatar">
+                <el-icon :size="50"><UserFilled /></el-icon>
+              </el-avatar>
+              <div v-if="avatarUploading" class="avatar-mask">上传中...</div>
+            </div>
+            <el-button type="primary" link :loading="avatarUploading" @click="triggerAvatarSelect">更换头像</el-button>
+            <input
+              ref="avatarInputRef"
+              type="file"
+              accept=".jpg,.jpeg,.png,.gif"
+              style="display: none"
+              @change="handleAvatarChange"
+            />
             <h3>{{ userStore.nickname }}</h3>
             <p class="user-id">学号：{{ userStore.username }}</p>
           </div>
@@ -121,6 +132,8 @@ import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { updateUser, getUserById } from '@/api/user'
 import { changePassword } from '@/api/auth'
+import { uploadImage } from '@/api/file'
+import { validateImageFile } from '@/utils/image'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -165,6 +178,34 @@ const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || '-'
 const handleEdit = () => {
   Object.assign(editForm, userInfo)
   editDialogVisible.value = true
+}
+
+const avatarInputRef = ref()
+const avatarUploading = ref(false)
+
+const triggerAvatarSelect = () => {
+  if (avatarUploading.value) return
+  avatarInputRef.value?.click()
+}
+
+const handleAvatarChange = async (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || !validateImageFile(file)) return
+  avatarUploading.value = true
+  try {
+    const res = await uploadImage(file)
+    const url = res.data?.url
+    if (!url) return
+    await updateUser({ id: userInfo.id, avatar: url })
+    await userStore.fetchUserInfo()
+    userInfo.avatar = url
+    ElMessage.success('头像更新成功')
+  } catch (e) {
+    // 失败提示由请求拦截器统一处理
+  } finally {
+    avatarUploading.value = false
+  }
 }
 
 const handleSubmit = async () => {
@@ -222,6 +263,24 @@ onMounted(async () => {
 
   .avatar-wrapper {
     padding: 20px 0;
+
+    .avatar-clickable {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+    }
+
+    .avatar-mask {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
     .avatar {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
