@@ -2,6 +2,7 @@ package org.example.campusclubmanagement.controller;
 
 import lombok.RequiredArgsConstructor;
 import org.example.campusclubmanagement.common.Result;
+import org.example.campusclubmanagement.dto.DashboardChartsVO;
 import org.example.campusclubmanagement.dto.DashboardStatsVO;
 import org.example.campusclubmanagement.service.DashboardService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,5 +22,10 @@ public class DashboardController {
     @GetMapping("/stats")
     public Result<DashboardStatsVO> getStats() {
         return Result.success(dashboardService.getStats());
+    }
+
+    @GetMapping("/charts")
+    public Result<DashboardChartsVO> getCharts() {
+        return Result.success(dashboardService.getCharts());
     }
 }
