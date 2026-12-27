@@ -7,8 +7,9 @@
 | 层 | 技术 |
 |----|------|
 | 后端 | Spring Boot 3.3、MyBatis Plus、MySQL 8、JWT、BCrypt、SpringDoc OpenAPI |
-| 前端 | Vue 3、Vite、Element Plus、Pinia、Vue Router |
-| 构建 | Maven、npm |
+| 前端 | Vue 3、Vite、Element Plus、Pinia、Vue Router、ECharts |
+| 测试 | JUnit 5、Spring Boot Test、MockMvc |
+| 构建与 CI | Maven、npm、GitHub Actions |
 
 ## 环境要求
 
@@ -47,6 +48,30 @@ copy campus-club-management\src\main\resources\application.yml.example ^
 mysql -u root -p < campus-club-management\src\main\resources\db\schema.sql
 mysql -u root -p campus_club < campus-club-management\src\main\resources\db\data.sql
 ```
+
+> **注意**：`schema.sql` 使用 `DROP TABLE IF EXISTS` 重建表，执行会清空当前库中的全部业务数据，执行前请先备份。
+> 在 **Windows PowerShell** 中 `<` 不是重定向符号，请改用交互式方式或 `-e` 参数：
+
+```powershell
+# 方式一：进入 mysql 交互式终端后执行 source
+mysql -u root -p
+# 在 mysql> 提示符下执行（路径按实际调整）
+source D:/path/to/campus-club-management/src/main/resources/db/schema.sql
+source D:/path/to/campus-club-management/src/main/resources/db/data.sql
+
+# 方式二：使用 -e 参数
+mysql -u root -p -e "source D:/path/to/campus-club-management/src/main/resources/db/schema.sql"
+```
+
+已存在的旧库升级时，执行 `db/upgrade/` 下的增量脚本（均为可重复执行）：
+
+| 脚本 | 作用 |
+|------|------|
+| `add_user_token_version.sql` | 用户表增加 `token_version` |
+| `sync_membership_roles_and_club_stats.sql` | 同步成员角色与社团统计 |
+| `add_club_join_application.sql` | 新增入社申请表 |
+| `add_activity_lifecycle_fields.sql` | 活动表增加报名截止时间、取消原因并按时间初始化状态 |
+| `add_dynamic_interactions.sql` | 新增点赞/评论表并重算计数 |
 
 > 演示账号密码均为 `123456`，使用 BCrypt 加盐哈希存储。
 
@@ -95,6 +120,21 @@ java -jar campus-club-management-0.0.1-SNAPSHOT.jar
 export CORS_ALLOWED_ORIGINS=https://club.example.com,https://admin.example.com
 ```
 
+### 文件上传
+
+图片上传保存到本地目录，由 `app.upload.dir` 配置，默认 `./uploads`，可用环境变量 `UPLOAD_DIR` 覆盖：
+
+```bash
+export UPLOAD_DIR=/data/campus-club/uploads
+```
+
+- 上传目录按 `yyyyMMdd` 分子目录存放，文件名为 UUID，不使用原始文件名；
+- 单文件上限 **5MB**，单次请求上限 **20MB**（`spring.servlet.multipart`）；
+- 仅允许 **jpg / jpeg / png / gif**，同时校验扩展名、Content-Type 与真实图片内容，拒绝 SVG、HTML、脚本等类型；
+- 上传接口 `POST /files/upload` 需登录，返回带 context-path 的相对地址（如 `/api/uploads/20261227/xxx.png`）；
+- `/uploads/**` 静态资源映射到上传目录并跳过 JWT 拦截，可直接用于 `<img>` 展示；
+- `uploads/` 已加入 `.gitignore`，不会提交到仓库。
+
 ## 本地测试
 
 前置条件：
@@ -112,6 +152,7 @@ mvn test
 
 测试说明：
 
+- 当前后端测试共 **58 个**，全部通过；
 - 测试**不会执行 `schema.sql`**，不会清空开发库；
 - 所有写库用例使用 `@SpringBootTest + @Transactional`，用例结束自动回滚；
 - 用例数据（用户、社团、成员、活动等）全部在测试内自建，不依赖演示库中被手工修改过的角色/职位状态。
@@ -137,7 +178,7 @@ CI 中的数据库口令与 JWT 密钥均为一次性测试值，不包含任何
 
 | 用户名 | 密码 | 角色 | 说明 |
 |--------|------|------|------|
-| `admin` | 123456 | 超级管理员 | 拥有所有权限 |
+| `admin` | 123456 | 超级管理员 | 可管理所有非超级管理员用户（不能操作其他超级管理员）；可审批活动、经费申请和部长换届；对活动只能查看、取消、删除和审批，不能新增/编辑活动，也不能审核活动报名 |
 | `2021001` | 123456 | 社长 + 成员 | 计算机协会社长 |
 | `2021002` | 123456 | 副社长 | 计算机协会副社长 |
 | `2022001` | 123456 | 部长 + 社长 | 计算机协会技术部部长 / 篮球社社长 |
@@ -146,12 +187,29 @@ CI 中的数据库口令与 JWT 密钥均为一次性测试值，不包含任何
 
 ## 主要功能
 
-- **用户与权限**：基于角色（超级管理员 / 管理员 / 社长 / 副社长 / 部长 / 成员）与社团职位的两级权限控制，密码 BCrypt 加盐存储，JWT 鉴权。
-- **社团管理**：社团与部门的增删改查；超级管理员可管理全部社团，社长/副社长可管理本社团部门。
-- **活动管理**：部长发起活动需超级管理员审批；审批通过后公开展示并接受报名；负责人审批报名、控制人数。
-- **经费申请**：部长向学校申请活动经费，超级管理员审批通过/拒绝，部长可查看审批结果。
+- **用户与权限**：全局角色（超级管理员 / 管理员 / 社长 / 副社长 / 部长 / 副部长 / 成员 / 学生）与社团职位两级权限控制；密码 BCrypt 加盐存储，JWT 鉴权并支持 Token 主动失效；用户列表展示在线/离线状态；个人中心支持修改资料、更换头像与修改密码。
+- **入社申请**：学生可提交入社申请（填写理由）、查看本人申请记录；社团管理者或系统管理员审批；通过后自动成为社团成员并同步角色与社团统计；被拒绝后可重新申请。
+- **社团与部门**：社团增删改查与 Logo、类别维护；部门增删改查；社团详情展示社长、成员数等信息。
+- **社团成员**：成员列表、按学号查找添加、职位调整、移除成员；职位变更自动同步全局角色、社团成员数与社长信息。
+- **活动管理**：部长创建活动需超级管理员审批；活动状态按开始/结束时间每分钟自动流转（未开始 / 进行中 / 已结束）；支持报名截止时间、最大人数、封面图、取消活动（记录取消原因）。
+- **活动报名**：公开报名、部长审核通过/拒绝、满员控制；未开始时学生可取消报名，报名被拒绝或已取消后可重新报名。
+- **经费申请**：部长针对已审批活动申请经费，超级管理员审批通过/拒绝，支持按状态筛选与「我的申请」分页。
 - **部长换届**：部长推荐接任人选，超级管理员审批通过后自动交接职位与角色。
-- **公告与动态**：全校公告限管理员发布，社团公告限本社团管理者；校园动态广场支持发布与浏览。
+- **公告**：全校公告限管理员发布，社团公告限本社团管理职位发布，支持置顶与首页最新公告展示。
+- **动态社区**：发布校园/社团动态（最多 9 张图片）、编辑与删除；点赞/取消点赞；评论与删除评论（评论作者、动态作者、管理员可删）。
+- **图片上传**：统一上传接口，本地目录存储，校验格式与大小，返回可直接访问的图片地址。
+- **首页统计**：统计卡片（社团、活动、公告、用户/我的报名）与 ECharts 图表（社团类别分布、活动状态分布、近 6 个月活动趋势、经费审批 / 我的报名状态）。
+
+### 用户管理范围说明
+
+| 角色 | 可管理的用户 |
+|------|--------------|
+| 超级管理员 | 所有非超级管理员账号（管理员、社长、副社长、部长、副部长、普通学生等）均可编辑、禁用、删除；**仍不能操作其他超级管理员** |
+| 管理员 | 所有低于管理员的用户；不能管理同级管理员与超级管理员 |
+| 社长/副社长 | 仅本社团内职位等级低于自己的用户 |
+| 部长/副部长 | 仅本社团内职位等级低于自己的用户 |
+
+> 超级管理员对活动的权限仍以现有规则为准：可查看、取消、删除活动并审批部长提交的活动，但不能新增或编辑活动信息。
 
 ## 项目结构
 
@@ -169,3 +227,10 @@ frontend/                # Vue 3 前端
   src/views/     # 页面
   src/router/    # 路由与权限
 ```
+
+## 更多文档
+
+- [系统架构说明](docs/architecture.md)：架构图、模块划分、两级权限模型与核心流程
+- [数据库 ER 图](docs/er-diagram.md)：15 张表关系与字段说明
+- [测试报告](docs/test-report.md)：测试环境、58 个测试覆盖与手动验证清单
+- [演示指南](docs/demo-guide.md)：演示账号与答辩演示推荐顺序
