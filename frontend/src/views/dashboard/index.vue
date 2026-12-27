@@ -22,6 +22,62 @@
       </el-col>
     </el-row>
 
+    <!-- 数据统计 -->
+    <el-row :gutter="20" class="charts-row">
+      <el-col :xs="24" :md="12">
+        <el-card shadow="hover" class="content-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">
+                <el-icon><PieChart /></el-icon>
+                社团类别分布
+              </span>
+            </div>
+          </template>
+          <EChart :option="clubOption" :has-data="charts.clubCategoryStats.length > 0" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :md="12">
+        <el-card shadow="hover" class="content-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">
+                <el-icon><PieChart /></el-icon>
+                活动状态分布
+              </span>
+            </div>
+          </template>
+          <EChart :option="activityOption" :has-data="charts.activityStatusStats.length > 0" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :md="12">
+        <el-card shadow="hover" class="content-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">
+                <el-icon><TrendCharts /></el-icon>
+                近6个月活动趋势
+              </span>
+            </div>
+          </template>
+          <EChart :option="trendOption" :has-data="trendHasData" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :md="12">
+        <el-card shadow="hover" class="content-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">
+                <el-icon><DataAnalysis /></el-icon>
+                {{ fourthTitle }}
+              </span>
+            </div>
+          </template>
+          <EChart :option="fourthOption" :has-data="fourthHasData" />
+        </el-card>
+      </el-col>
+    </el-row>
+
     <el-row :gutter="20">
       <!-- 最新公告 -->
       <el-col :span="14">
@@ -87,11 +143,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, reactive, ref, onMounted } from 'vue'
 import { useUserStore } from '@/store/user'
 import { getTopAnnouncements } from '@/api/announcement'
 import { getActivityPage } from '@/api/activity'
-import { getDashboardStats } from '@/api/dashboard'
+import { getDashboardStats, getDashboardCharts } from '@/api/dashboard'
+import EChart from '@/components/EChart.vue'
 
 const userStore = useUserStore()
 
@@ -145,13 +202,110 @@ const loadData = async () => {
 
 onMounted(() => {
   loadData()
+  loadCharts()
 })
+
+// ---------- 图表 ----------
+const CHART_COLORS = ['#409eff', '#67c23a', '#e6a23c', '#f56c6c', '#909399', '#9b59b6', '#36cfc9']
+
+const charts = reactive({
+  clubCategoryStats: [],
+  activityStatusStats: [],
+  activityTrend: [],
+  myRegistrationStats: [],
+  fundingStatusStats: []
+})
+
+const isSuperAdmin = computed(() => !!userStore.isSuperAdmin)
+
+const loadCharts = async () => {
+  // 图表加载失败不影响统计卡片、公告与活动列表
+  try {
+    const res = await getDashboardCharts()
+    const data = res.data || {}
+    charts.clubCategoryStats = data.clubCategoryStats || []
+    charts.activityStatusStats = data.activityStatusStats || []
+    charts.activityTrend = data.activityTrend || []
+    charts.myRegistrationStats = data.myRegistrationStats || []
+    charts.fundingStatusStats = data.fundingStatusStats || []
+  } catch (e) { /* 忽略图表加载失败 */ }
+}
+
+const pieOption = (data, seriesName) => ({
+  color: CHART_COLORS,
+  tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+  legend: {
+    bottom: 0,
+    icon: 'circle',
+    itemWidth: 10,
+    itemHeight: 10,
+    textStyle: { fontSize: 12, color: '#606266' }
+  },
+  series: [{
+    name: seriesName,
+    type: 'pie',
+    radius: ['42%', '66%'],
+    center: ['50%', '44%'],
+    avoidLabelOverlap: true,
+    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    label: { formatter: '{b}\n{c} ({d}%)', fontSize: 12, color: '#606266' },
+    labelLine: { length: 8, length2: 8 },
+    data
+  }]
+})
+
+const clubOption = computed(() => pieOption(charts.clubCategoryStats, '社团数量'))
+const activityOption = computed(() => pieOption(charts.activityStatusStats, '活动数量'))
+
+const trendHasData = computed(() => charts.activityTrend.some(item => (item.value || 0) > 0))
+
+const trendOption = computed(() => ({
+  color: ['#409eff'],
+  tooltip: { trigger: 'axis' },
+  grid: { left: 44, right: 24, top: 34, bottom: 34 },
+  xAxis: {
+    type: 'category',
+    boundaryGap: false,
+    data: charts.activityTrend.map(item => item.name),
+    axisLine: { lineStyle: { color: '#dcdfe6' } },
+    axisLabel: { color: '#909399', fontSize: 12 }
+  },
+  yAxis: {
+    type: 'value',
+    minInterval: 1,
+    axisLabel: { color: '#909399', fontSize: 12 },
+    splitLine: { lineStyle: { color: '#f0f2f5' } }
+  },
+  series: [{
+    name: '活动数量',
+    type: 'line',
+    smooth: true,
+    symbolSize: 7,
+    data: charts.activityTrend.map(item => item.value || 0),
+    label: { show: true, position: 'top', color: '#409eff', fontSize: 12 },
+    areaStyle: { color: 'rgba(64, 158, 255, 0.12)' }
+  }]
+}))
+
+const fourthTitle = computed(() => (isSuperAdmin.value ? '经费审批状态' : '我的报名状态'))
+const fourthData = computed(() => (isSuperAdmin.value
+  ? charts.fundingStatusStats
+  : charts.myRegistrationStats))
+const fourthHasData = computed(() => fourthData.value.length > 0)
+const fourthOption = computed(() => pieOption(fourthData.value,
+  isSuperAdmin.value ? '经费申请' : '报名记录'))
 </script>
 
 <style lang="scss" scoped>
 .dashboard {
   .stats-row {
     margin-bottom: 20px;
+  }
+
+  .charts-row {
+    .content-card {
+      margin-bottom: 20px;
+    }
   }
 
   .stat-card {

@@ -7,3 +7,11 @@ export function getDashboardStats() {
     method: 'get'
   })
 }
+
+// 获取首页图表统计
+export function getDashboardCharts() {
+  return request({
+    url: '/dashboard/charts',
+    method: 'get'
+  })
+}
