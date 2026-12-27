@@ -199,10 +199,6 @@ public class UserServiceImpl implements UserService {
         }
 
         List<String> targetRoles = userRoleMapper.findRoleCodesByUserId(targetUserId);
-        if (currentRoles.contains("SUPER_ADMIN") && (targetRoles == null || targetRoles.stream()
-                .noneMatch(role -> role.equals("PRESIDENT") || role.equals("VICE_PRESIDENT")))) {
-            throw new BusinessException(403, "超级管理员只能查看社长和副社长信息");
-        }
         int currentLevel = getHighestRoleLevel(currentRoles);
         int targetLevel = getHighestRoleLevel(targetRoles);
         if (targetLevel >= currentLevel) {
@@ -217,11 +213,6 @@ public class UserServiceImpl implements UserService {
         String roleUserQuery = "SELECT ur.user_id FROM user_role ur " +
                 "INNER JOIN role r ON ur.role_id = r.id AND r.deleted = 0 " +
                 "WHERE r.role_code ";
-        if (currentRoles.contains("SUPER_ADMIN")) {
-            wrapper.inSql(User::getId, roleUserQuery + "IN ('PRESIDENT','VICE_PRESIDENT')");
-            return;
-        }
-
         int currentLevel = getHighestRoleLevel(currentRoles);
         List<String> manageableRoles = ROLE_LEVELS.entrySet().stream()
                 .filter(entry -> entry.getValue() < currentLevel)
