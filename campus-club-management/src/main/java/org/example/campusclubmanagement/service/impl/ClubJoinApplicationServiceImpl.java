@@ -62,6 +62,9 @@ public class ClubJoinApplicationServiceImpl implements ClubJoinApplicationServic
         if (club == null) {
             throw new BusinessException("社团不存在或已注销");
         }
+        if (!Integer.valueOf(1).equals(club.getStatus())) {
+            throw new BusinessException("该社团当前不可申请");
+        }
 
         ClubMember member = clubMemberMapper.selectOne(new LambdaQueryWrapper<ClubMember>()
                 .eq(ClubMember::getClubId, createDTO.getClubId())

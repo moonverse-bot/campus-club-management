@@ -8,6 +8,23 @@ export function getClubMembers(clubId) {
   })
 }
 
+// 查询用户加入的社团
+export function getMembersByUserId(userId) {
+  return request({
+    url: `/members/user/${userId}`,
+    method: 'get'
+  })
+}
+
+// 退出社团
+export function quitClub(clubId, userId) {
+  return request({
+    url: '/members/quit',
+    method: 'post',
+    params: { clubId, userId }
+  })
+}
+
 // 按学号查询可添加的用户
 export function lookupMember(clubId, username) {
   return request({

@@ -51,6 +51,12 @@ const routes = [
         meta: { title: '社团管理', icon: 'OfficeBuilding' }
       },
       {
+        path: 'my-clubs',
+        name: 'MyClubs',
+        component: () => import('@/views/my-clubs/index.vue'),
+        meta: { title: '我的社团', icon: 'Collection' }
+      },
+      {
         path: 'clubs/:id',
         name: 'ClubDetail',
         component: () => import('@/views/club/detail.vue'),

@@ -102,6 +102,7 @@ const menuList = computed(() => [
     roles: ['SUPER_ADMIN', 'MINISTER']
   },
   { path: '/clubs', title: '社团管理', icon: 'OfficeBuilding' },
+  { path: '/my-clubs', title: '我的社团', icon: 'Collection' },
   { path: '/activities', title: '活动管理', icon: 'Calendar' },
   {
     path: '/funding-applications',

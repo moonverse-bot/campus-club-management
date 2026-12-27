@@ -100,6 +100,19 @@ class JoinApplicationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cannotApplyToUnavailableClub() throws Exception {
+        Long clubId = createClub("JA_CLUB_CLOSED", "JAC");
+        jdbcTemplate.update("UPDATE club SET status = 0 WHERE id = ?", clubId);
+        Long applicantId = createUser("t_ja_closed_applicant");
+
+        JsonNode resp = httpPost("/join-applications", login("t_ja_closed_applicant"),
+                Map.of("clubId", clubId, "reason", "申请加入"));
+        assertThat(code(resp)).isEqualTo(500);
+        assertThat(message(resp)).contains("该社团当前不可申请");
+        assertThat(applicationCount(clubId, applicantId)).isZero();
+    }
+
+    @Test
     void approveCreatesMemberAndSyncsRoles() throws Exception {
         Long clubId = createClub("JA_CLUB_APPROVE", "JAA");
         Long ministerId = createUser("t_ja_minister", "MINISTER");
