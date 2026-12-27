@@ -189,7 +189,7 @@ CREATE TABLE `activity_registration` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     `activity_id` BIGINT NOT NULL COMMENT '活动ID',
     `user_id` BIGINT NOT NULL COMMENT '报名用户ID',
-    `status` TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0-待审核，1-已通过，2-已拒绝',
+    `status` TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0-待审核，1-已通过，2-已拒绝，3-已取消',
     `reviewer_id` BIGINT DEFAULT NULL COMMENT '审核人用户ID',
     `review_time` DATETIME DEFAULT NULL COMMENT '审核时间',
     `review_remark` VARCHAR(500) DEFAULT NULL COMMENT '审核意见',

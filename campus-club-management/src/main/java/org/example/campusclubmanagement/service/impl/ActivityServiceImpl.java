@@ -157,6 +157,7 @@ public class ActivityServiceImpl implements ActivityService {
     }
 
     @Override
+    @Transactional
     public void update(ActivityUpdateDTO dto) {
         Activity activity = new Activity();
         BeanUtils.copyProperties(dto, activity);
@@ -367,7 +368,7 @@ public class ActivityServiceImpl implements ActivityService {
         }
         int updated = registrationMapper.update(null, new LambdaUpdateWrapper<ActivityRegistration>()
                 .eq(ActivityRegistration::getId, registration.getId())
-                .in(ActivityRegistration::getStatus, REGISTRATION_PENDING, REGISTRATION_APPROVED)
+                .eq(ActivityRegistration::getStatus, registration.getStatus())
                 .set(ActivityRegistration::getStatus, REGISTRATION_CANCELLED));
         if (updated == 0) {
             throw new BusinessException("报名状态已变更，请刷新后重试");

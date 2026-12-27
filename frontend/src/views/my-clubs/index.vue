@@ -177,9 +177,12 @@ const handleApplicationSizeChange = () => {
   loadApplications()
 }
 
-onMounted(() => {
-  loadJoinedClubs()
-  loadApplications()
+onMounted(async () => {
+  // 先刷新用户信息，确保审批通过的社团能取到社团名称
+  try {
+    await userStore.fetchUserInfo()
+  } catch (e) { /* 刷新失败时沿用本地缓存信息 */ }
+  await Promise.all([loadJoinedClubs(), loadApplications()])
 })
 </script>
 

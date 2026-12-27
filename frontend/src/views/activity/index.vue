@@ -2,7 +2,7 @@
   <div class="page-container">
     <div class="page-header">
       <h2>活动管理</h2>
-      <p>{{ isSuperAdmin ? '查看、删除活动并审批部长提交的新活动' : '管理本社团活动，浏览并报名其他社团活动' }}</p>
+      <p>{{ isSuperAdmin ? '查看、取消、删除活动并审批部长提交的新活动' : '管理本社团活动，浏览并报名其他社团活动' }}</p>
     </div>
 
     <div class="card-container">
@@ -81,12 +81,22 @@
             <template v-else-if="activeScope === 'managed'">
               <el-button v-if="!isSuperAdmin && row.approvalStatus === 1" size="small" type="success" link @click="handleRegistrations(row)">报名名单</el-button>
               <el-button v-if="row.canApplyFunding" size="small" type="warning" link @click="handleFunding(row)">经费申请</el-button>
-              <el-button v-if="!isSuperAdmin" size="small" type="primary" link @click="handleEdit(row)">编辑</el-button>
+              <el-button v-if="canCancelActivity(row)" size="small" type="danger" link @click="handleCancelActivity(row)">取消活动</el-button>
+              <el-button v-if="!isSuperAdmin && row.status !== 0 && row.status !== 3" size="small" type="primary" link @click="handleEdit(row)">编辑</el-button>
               <el-button size="small" type="danger" link @click="handleDelete(row)">删除</el-button>
             </template>
             <template v-else>
               <el-tag v-if="row.myRegistrationStatus === 0" type="warning" size="small">待审核</el-tag>
               <el-tag v-else-if="row.myRegistrationStatus === 1" type="success" size="small">报名成功</el-tag>
+              <el-tag v-else-if="row.myRegistrationStatus === 3" type="info" size="small">已取消</el-tag>
+              <el-button
+                v-if="(row.myRegistrationStatus === 0 || row.myRegistrationStatus === 1) && row.status === 2"
+                size="small"
+                type="danger"
+                link
+                :loading="cancelingRegistrationId === row.id"
+                @click="handleCancelRegistration(row)"
+              >取消报名</el-button>
               <el-button
                 v-else-if="row.canRegister"
                 size="small"
@@ -94,7 +104,7 @@
                 link
                 :loading="registeringId === row.id"
                 @click="handleRegister(row)"
-              >{{ row.myRegistrationStatus === 2 ? '重新报名' : '报名' }}</el-button>
+              >{{ row.myRegistrationStatus === 2 || row.myRegistrationStatus === 3 ? '重新报名' : '报名' }}</el-button>
               <el-tooltip v-else content="当前活动不可报名或人数已满" placement="top">
                 <span class="disabled-action">不可报名</span>
               </el-tooltip>
@@ -137,10 +147,33 @@
           <el-input v-model="form.location" placeholder="请输入活动场地" />
         </el-form-item>
         <el-form-item label="开始时间" required>
-          <el-date-picker v-model="form.startTime" type="datetime" placeholder="选择开始时间" style="width: 100%" />
+          <el-date-picker
+            v-model="form.startTime"
+            type="datetime"
+            value-format="YYYY-MM-DD[T]HH:mm:ss"
+            placeholder="选择开始时间"
+            style="width: 100%"
+          />
         </el-form-item>
         <el-form-item label="结束时间" required>
-          <el-date-picker v-model="form.endTime" type="datetime" placeholder="选择结束时间" style="width: 100%" />
+          <el-date-picker
+            v-model="form.endTime"
+            type="datetime"
+            value-format="YYYY-MM-DD[T]HH:mm:ss"
+            placeholder="选择结束时间"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="报名截止时间">
+          <el-date-picker
+            v-model="form.registrationDeadline"
+            type="datetime"
+            value-format="YYYY-MM-DD[T]HH:mm:ss"
+            placeholder="选择报名截止时间"
+            clearable
+            style="width: 100%"
+          />
+          <span class="form-tip">不填则按开始时间处理</span>
         </el-form-item>
         <el-form-item label="最大参与人数">
           <el-input-number v-model="form.maxParticipants" :min="0" :max="9999" />
@@ -149,13 +182,8 @@
         <el-form-item label="活动内容">
           <el-input v-model="form.content" type="textarea" :rows="4" placeholder="请输入活动内容" />
         </el-form-item>
-        <el-form-item label="状态">
-          <el-radio-group v-model="form.status">
-            <el-radio :value="2">未开始</el-radio>
-            <el-radio :value="1">进行中</el-radio>
-            <el-radio :value="0">已结束</el-radio>
-            <el-radio :value="3">已取消</el-radio>
-          </el-radio-group>
+        <el-form-item label="活动状态">
+          <span class="form-tip">活动状态由开始/结束时间自动计算，无需手动设置</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -172,11 +200,17 @@
         <el-descriptions-item label="活动场地" :span="2">{{ currentActivity.location || '-' }}</el-descriptions-item>
         <el-descriptions-item label="开始时间">{{ formatTime(currentActivity.startTime) }}</el-descriptions-item>
         <el-descriptions-item label="结束时间">{{ formatTime(currentActivity.endTime) }}</el-descriptions-item>
+        <el-descriptions-item label="报名截止时间">
+          {{ currentActivity.registrationDeadline ? formatTime(currentActivity.registrationDeadline) : '未设置（按开始时间）' }}
+        </el-descriptions-item>
         <el-descriptions-item label="报名人数">{{ currentActivity.currentParticipants || 0 }} / {{ currentActivity.maxParticipants || '不限' }}</el-descriptions-item>
         <el-descriptions-item label="活动状态">{{ getActivityStatusText(currentActivity.status) }}</el-descriptions-item>
         <el-descriptions-item label="审批状态">{{ getApprovalStatusText(currentActivity.approvalStatus) }}</el-descriptions-item>
         <el-descriptions-item label="审批时间">{{ formatTime(currentActivity.reviewTime) }}</el-descriptions-item>
         <el-descriptions-item v-if="currentActivity.reviewRemark" label="审批意见" :span="2">{{ currentActivity.reviewRemark }}</el-descriptions-item>
+        <el-descriptions-item v-if="currentActivity.status === 3" label="取消原因" :span="2">
+          {{ currentActivity.cancelReason || '未填写' }}
+        </el-descriptions-item>
         <el-descriptions-item label="活动内容" :span="2">
           <div class="activity-content">{{ currentActivity.content || '暂无活动内容' }}</div>
         </el-descriptions-item>
@@ -207,7 +241,7 @@
               <el-button size="small" type="success" link :loading="reviewingId === row.id" @click="handleReview(row, 1)">通过</el-button>
               <el-button size="small" type="danger" link :loading="reviewingId === row.id" @click="handleReview(row, 2)">拒绝</el-button>
             </template>
-            <span v-else class="disabled-action">已审核</span>
+            <span v-else class="disabled-action">{{ row.status === 3 ? '已取消' : '已审核' }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -300,7 +334,9 @@ import {
   registerActivity,
   getActivityRegistrations,
   reviewActivityRegistration,
-  reviewActivity
+  reviewActivity,
+  cancelActivity,
+  cancelActivityRegistration
 } from '@/api/activity'
 import { createFundingApplication, getMyFundingApplications } from '@/api/funding'
 import { useUserStore } from '@/store/user'
@@ -326,6 +362,7 @@ const currentActivity = ref({})
 const registrationList = ref([])
 const registrationLoading = ref(false)
 const registeringId = ref(null)
+const cancelingRegistrationId = ref(null)
 const reviewingId = ref(null)
 const activityReviewingId = ref(null)
 const fundingVisible = ref(false)
@@ -345,9 +382,9 @@ const emptyForm = () => ({
   location: '',
   startTime: null,
   endTime: null,
+  registrationDeadline: null,
   maxParticipants: 0,
-  content: '',
-  status: 2
+  content: ''
 })
 const form = reactive(emptyForm())
 const currentRequiresApproval = computed(() =>
@@ -360,22 +397,25 @@ const dialogTitle = computed(() => {
 })
 const scopeTip = computed(() => {
   if (activeScope.value === 'approval') return '这里显示部长提交的新活动申请，审批通过后活动才正式开放。'
-  if (isSuperAdmin.value) return '超级管理员只能查看和删除活动，不能新增或编辑活动信息。'
-  return '部长提交的新活动需经超级管理员审批；被拒绝后可修改并重新提交。'
+  if (isSuperAdmin.value) return '超级管理员可以查看、取消、删除活动并审批，不能新增或编辑活动信息。'
+  return '部长提交的新活动需经超级管理员审批；被拒绝后可修改并重新提交。活动状态由开始/结束时间自动计算。'
 })
 const actionColumnWidth = computed(() => {
   if (activeScope.value === 'approval') return 230
-  if (activeScope.value === 'other') return 180
-  return isSuperAdmin.value ? 130 : 330
+  if (activeScope.value === 'other') return 220
+  return isSuperAdmin.value ? 200 : 400
 })
+
+const canCancelActivity = (row) =>
+  row.approvalStatus === 1 && (row.status === 1 || row.status === 2)
 
 const formatTime = (time) => time?.replace('T', ' ').substring(0, 16) || '-'
 const getActivityStatusType = (status) => ({ 0: 'info', 1: 'success', 2: 'warning', 3: 'danger' })[status] || 'info'
 const getActivityStatusText = (status) => ({ 0: '已结束', 1: '进行中', 2: '未开始', 3: '已取消' })[status] || '-'
 const getApprovalStatusType = (status) => ({ 0: 'warning', 1: 'success', 2: 'danger' })[status] || 'info'
 const getApprovalStatusText = (status) => ({ 0: '待审批', 1: '已通过', 2: '已拒绝' })[status] || '-'
-const getRegistrationStatusType = (status) => ({ 0: 'warning', 1: 'success', 2: 'danger' })[status] || 'info'
-const getRegistrationStatusText = (status) => ({ 0: '待审核', 1: '报名成功', 2: '已拒绝' })[status] || '-'
+const getRegistrationStatusType = (status) => ({ 0: 'warning', 1: 'success', 2: 'danger', 3: 'info' })[status] || 'info'
+const getRegistrationStatusText = (status) => ({ 0: '待审核', 1: '报名成功', 2: '已拒绝', 3: '已取消' })[status] || '-'
 
 let searchTimer
 const loadData = async () => {
@@ -426,6 +466,11 @@ const handleAdd = () => {
 const handleEdit = (row) => {
   isEdit.value = true
   Object.assign(form, emptyForm(), row)
+  // 后端返回 yyyy-MM-dd HH:mm:ss，转换为日期组件的绑定格式
+  const toPickerValue = (time) => (time ? String(time).replace(' ', 'T') : null)
+  form.startTime = toPickerValue(row.startTime)
+  form.endTime = toPickerValue(row.endTime)
+  form.registrationDeadline = toPickerValue(row.registrationDeadline)
   dialogVisible.value = true
 }
 
@@ -434,10 +479,25 @@ const handleSubmit = async () => {
   if (!form.title?.trim()) { ElMessage.warning('请输入活动标题'); return }
   if (!form.startTime || !form.endTime) { ElMessage.warning('请选择活动开始和结束时间'); return }
   if (new Date(form.endTime) <= new Date(form.startTime)) { ElMessage.warning('结束时间必须晚于开始时间'); return }
+  if (form.registrationDeadline && new Date(form.registrationDeadline) > new Date(form.startTime)) {
+    ElMessage.warning('报名截止时间不能晚于开始时间')
+    return
+  }
   submitLoading.value = true
   try {
-    const data = { ...form }
+    // 状态由后端按开始/结束时间计算，不提交手动状态
+    const data = {
+      clubId: form.clubId,
+      title: form.title,
+      location: form.location,
+      startTime: form.startTime,
+      endTime: form.endTime,
+      registrationDeadline: form.registrationDeadline || null,
+      maxParticipants: form.maxParticipants,
+      content: form.content
+    }
     if (isEdit.value) {
+      data.id = form.id
       await updateActivity(data)
       ElMessage.success(currentRequiresApproval.value && form.approvalStatus === 2 ? '活动申请已重新提交' : '更新成功')
     } else {
@@ -448,6 +508,45 @@ const handleSubmit = async () => {
     loadData()
   } finally {
     submitLoading.value = false
+  }
+}
+
+const handleCancelActivity = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定取消活动「${row.title}」吗？取消后学生将无法报名。`, '取消活动', { type: 'warning' })
+  } catch (error) {
+    return
+  }
+  let reason = ''
+  try {
+    const result = await ElMessageBox.prompt('可填写取消原因（选填）', '取消原因', {
+      confirmButtonText: '确定取消',
+      cancelButtonText: '返回',
+      inputPlaceholder: '请输入取消原因（选填）',
+      inputValidator: (value) => !value || value.length <= 500 || '取消原因不能超过500个字符'
+    })
+    reason = result.value || ''
+  } catch (error) {
+    return
+  }
+  await cancelActivity(row.id, { reason })
+  ElMessage.success('活动已取消')
+  loadData()
+}
+
+const handleCancelRegistration = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定取消「${row.title}」的报名吗？`, '取消报名', { type: 'warning' })
+  } catch (error) {
+    return
+  }
+  cancelingRegistrationId.value = row.id
+  try {
+    await cancelActivityRegistration(row.id)
+    ElMessage.success('已取消报名')
+    loadData()
+  } finally {
+    cancelingRegistrationId.value = null
   }
 }
 

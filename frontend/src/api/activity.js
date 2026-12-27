@@ -84,3 +84,20 @@ export function reviewActivityRegistration(id, data) {
     data
   })
 }
+
+// 取消活动
+export function cancelActivity(id, data) {
+  return request({
+    url: `/activities/${id}/cancel`,
+    method: 'post',
+    data
+  })
+}
+
+// 取消活动报名
+export function cancelActivityRegistration(id) {
+  return request({
+    url: `/activities/${id}/registrations/cancel`,
+    method: 'post'
+  })
+}

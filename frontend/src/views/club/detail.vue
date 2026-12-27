@@ -399,8 +399,10 @@ const loadData = async () => {
 const loadMyApplication = async () => {
   try {
     const res = await getMyJoinApplications({ clubId, current: 1, size: 10 })
-    const records = res.data?.records || []
-    // 优先展示待审批记录，其次展示最近一条记录
+    const records = [...(res.data?.records || [])].sort(
+      (a, b) => new Date(b.createTime || 0) - new Date(a.createTime || 0)
+    )
+    // 优先展示待审批记录，其次展示最新一条记录
     myApplication.value = records.find(item => item.status === 0) || records[0] || null
   } catch (e) {
     myApplication.value = null
